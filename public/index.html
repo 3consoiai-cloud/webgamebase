@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirConsole — Multiplayer games for friends</title>
+  <link rel="stylesheet" href="/host-common.css" />
+  <script src="/i18n.js"></script>
+  <script src="/qr-svg.js"></script>
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-0);
+      color: var(--text-0);
+      overflow-x: hidden;
+    }
+
+    /* Sticky Pure Black AirConsole Navbar */
+    .ac-navbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 64px;
+      background: var(--nav-bg);
+      border-bottom: 1px solid #1f1f22;
+      display: flex;
+      align-items: center;
+    }
+
+    .ac-navbar-inner {
+      width: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 0 clamp(16px, 3vw, 36px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .ac-nav-right {
+      display: flex;
+      align-items: center;
+      gap: clamp(12px, 2vw, 26px);
+      min-width: 0;
+    }
+
+    .ac-nav-links {
+      display: flex;
+      align-items: center;
+      gap: clamp(16px, 2.2vw, 32px);
+      font-size: 15px;
+      font-weight: 500;
+      color: #e4e4e7;
+    }
+
+    .ac-nav-links a {
+      transition: color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .ac-nav-links a:hover {
+      color: var(--green);
+    }
+
+    .ac-nav-utils {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      background: #18181b;
+      border-color: #2a2a2c;
+      font-size: 12.5px;
+      padding: 5px 12px;
+      white-space: nowrap;
+    }
+
+    /* Centered AirConsole Hero Section (1:1 01-landing-hero.png) */
+    .ac-hero {
+      position: relative;
+      background:
+        radial-gradient(ellipse 80% 55% at 50% 18%, rgba(255, 255, 255, 0.045), transparent 70%),
+        linear-gradient(180deg, #1a1a1c 0%, #161618 58%, #121212 100%);
+      padding: clamp(44px, 6.2vh, 72px) clamp(16px, 3vw, 36px) 0;
+      border-bottom: 1px solid #222225;
+      overflow: hidden;
+    }
+
+    .ac-hero-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .ac-hero h1 {
+      margin: 0;
+      font-size: clamp(32px, 4.1vw, 52px);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      max-width: 780px;
+    }
+
+    .hero-sub {
+      margin: 16px 0 0;
+      font-size: clamp(16px, 1.5vw, 20px);
+      line-height: 1.45;
+      color: var(--text-2);
+      max-width: 580px;
+      font-weight: 400;
+    }
+
+    .hero-cta-block {
+      margin-top: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-hero {
+      min-height: 54px;
+      padding: 0 38px;
+      font-size: 17.5px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      background: var(--green);
+      color: #09180d;
+      box-shadow: 0 8px 32px rgba(53, 194, 85, 0.36);
+    }
+
+    .btn-hero:hover:not(:disabled) {
+      background: var(--green-hover);
+      box-shadow: 0 10px 38px rgba(53, 194, 85, 0.5);
+    }
+
+    .hero-secondary-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hero-sim-slot {
+      display: inline-flex;
+    }
+
+    .hero-ctrl-btn {
+      background: rgba(255, 255, 255, 0.05);
+      border-color: #343438;
+      color: #e4e4e7;
+    }
+
+    .hero-ctrl-btn:hover:not(:disabled) {
+      background: rgba(0, 132, 255, 0.14);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .hero-caption {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      color: #9e9ea6;
+      letter-spacing: 0.005em;
+    }
+
+    /* Hero TV Monitor + 2 Phone Controllers Mockup */
+    .hero-stage {
+      position: relative;
+      width: min(980px, 100%);
+      margin: 34px auto 0;
+      padding-bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .mockup-tv {
+      width: 78%;
+      margin-right: 12%;
+      background: #09090b;
+      border-radius: 14px 14px 0 0;
+      border: 2px solid #2c2c30;
+      border-bottom: 0;
+      box-shadow: 0 -8px 48px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      overflow: hidden;
+    }
+
+    .mockup-tv-bar {
+      height: 22px;
+      background: #141416;
+      border-bottom: 1px solid #242428;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px;
+    }
+
+    .mockup-tv-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #333338;
+    }
+
+    .mockup-tv-screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 8.2;
+      background: #0d1626;
+      overflow: hidden;
+    }
+
+    .mockup-tv-screen svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .mockup-phones {
+      position: absolute;
+      right: 1%;
+      bottom: 0;
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+      z-index: 4;
+    }
+
+    .mockup-phone {
+      width: clamp(118px, 15.5vw, 174px);
+      aspect-ratio: 9 / 13.8;
+      background: #141416;
+      border-radius: 22px 22px 0 0;
+      border: 3px solid #2b2b30;
+      border-bottom: 0;
+      padding: 10px 8px 0;
+      box-shadow: -8px -4px 32px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.06);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .mockup-phone-notch {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #27272c;
+      margin: 0 auto 8px;
+      flex-shrink: 0;
+    }
+
+    .mockup-phone-screen {
+      flex: 1;
+      border-radius: 12px 12px 0 0;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 10px 14px;
+      gap: 10px;
+    }
+
+    .mockup-phone-screen.phone-teal {
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #35bcc8 0%, #157b91 65%, #0e4a5e 100%);
+      background-size: 16px 16px, 16px 16px, 100% 100%;
+    }
+
+    .mockup-phone-screen.phone-coral {
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #e07272 0%, #a53d56 65%, #5c1e34 100%);
+      background-size: 16px 16px, 16px 16px, 100% 100%;
+    }
+
+    .phone-ac-pill {
+      width: 24px;
+      height: 16px;
+      border-radius: 0 0 8px 8px;
+      background: #121214;
+      display: grid;
+      place-items: center;
+      margin-top: -10px;
+    }
+
+    .phone-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+
+    .phone-dpad {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      background: rgba(12, 12, 14, 0.28);
+      display: grid;
+      place-items: center;
+      margin-top: 2px;
+    }
+
+    .phone-dpad-inner {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .phone-action-pill {
+      margin-top: auto;
+      width: 100%;
+      padding: 7px 6px;
+      border-radius: 999px;
+      background: rgba(12, 12, 14, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      text-align: center;
+    }
+
+    /* Main Content Sections */
+    .main-container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: clamp(44px, 6vw, 72px) clamp(16px, 3vw, 36px) 72px;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(48px, 6vw, 72px);
+    }
+
+    .section-header-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .section-header-center h3 {
+      margin: 0;
+      font-size: clamp(24px, 2.8vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .section-header-center p {
+      margin: 0;
+      color: var(--text-2);
+      font-size: 16px;
+      line-height: 1.55;
+      max-width: 680px;
+    }
+
+    /* Phones + Screen = Console Motif (from 04-game-detail.png) */
+    .console-equation {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      background: rgba(0, 132, 255, 0.1);
+      border: 1px solid rgba(0, 132, 255, 0.28);
+      color: var(--blue-bright);
+      margin-bottom: 4px;
+    }
+
+    .eq-op {
+      font-size: 18px;
+      font-weight: 800;
+      color: #e4e4e7;
+    }
+
+    /* Launch Mode Cards */
+    .launch-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+
+    .mode-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .mode-card:hover {
+      transform: translateY(-2px);
+      border-color: #3d3d42;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .mode-card.mode-featured {
+      border-color: rgba(53, 194, 85, 0.45);
+      box-shadow: 0 10px 30px rgba(53, 194, 85, 0.1);
+    }
+
+    .card-badge {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      font-weight: 800;
+      background: rgba(0, 132, 255, 0.14);
+      color: var(--blue-bright);
+    }
+
+    .card-badge.badge-green {
+      background: rgba(53, 194, 85, 0.14);
+      color: var(--green);
+    }
+
+    .mode-card h2 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: #ffffff;
+    }
+
+    .mode-card p {
+      margin: 0;
+      color: var(--text-2);
+      font-size: 14.5px;
+      line-height: 1.55;
+      flex: 1;
+    }
+
+    /* Quick-Join QR Panel */
+    .quick-panel {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: clamp(22px, 3vw, 32px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+
+    .panel-head h3 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .room-status-pill {
+      background: rgba(0, 132, 255, 0.12);
+      border-color: rgba(0, 132, 255, 0.4);
+      color: #60b5ff;
+      font-family: var(--mono);
+      font-size: 13px;
+    }
+
+    .quick-join-wrap {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .launcher-qr-card {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 16px 20px;
+      border-radius: 16px;
+      background: #151517;
+      border: 1px solid rgba(0, 132, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 14px;
+      line-height: 0;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .qr-frame svg {
+      width: 132px;
+      height: 132px;
+      display: block;
+    }
+
+    .qr-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .qr-meta-kicker {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--green);
+    }
+
+    .qr-meta-value {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .url-row {
+      flex: 1;
+      min-width: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      background: #151517;
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 14.5px;
+      color: #e4e4e7;
+      word-break: break-all;
+    }
+
+    /* AirConsole Games Catalog (1:1 03-games-catalog.png) */
+    .catalog-meta-bar {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 30px;
+    }
+
+    .catalog-count {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .platform-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 999px;
+      background: #0c0c0d;
+      border: 1px solid #232326;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .platform-pill {
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-2);
+    }
+
+    .platform-pill.active {
+      background: #3b6dff;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(59, 109, 255, 0.35);
+    }
+
+    .room-only-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(0, 132, 255, 0.1);
+      border: 1px solid rgba(0, 132, 255, 0.32);
+      color: #7cc0ff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Category Filters & Live Search Toolbar */
+    .catalog-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .catalog-toolbar-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .cat-pills-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid #2b2b32;
+      background: #17171b;
+      color: #d4d4d8;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .cat-chip:hover {
+      background: #23232a;
+      border-color: #3f3f49;
+      color: #ffffff;
+    }
+
+    .cat-chip.active {
+      background: var(--green);
+      border-color: var(--green);
+      color: #07140a;
+      box-shadow: 0 4px 16px rgba(53, 194, 85, 0.32);
+    }
+
+    .cat-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 19px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e4e4e7;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cat-chip.active .cat-count {
+      background: rgba(7, 20, 10, 0.22);
+      color: #07140a;
+    }
+
+    .catalog-search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 1 340px;
+      min-width: 220px;
+      max-width: 100%;
+    }
+
+    .catalog-search-field {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .catalog-search-icon {
+      position: absolute;
+      left: 12px;
+      color: #8a8a96;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+
+    #launcher-search {
+      width: 100%;
+      height: 38px;
+      padding: 0 32px 0 36px;
+      border-radius: 999px;
+      border: 1px solid #2d2d35;
+      background: #141417;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #launcher-search::placeholder {
+      color: #7c7c88;
+    }
+
+    #launcher-search:focus {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(53, 194, 85, 0.18);
+    }
+
+    #launcher-search::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .search-clear-btn {
+      position: absolute;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 0;
+      background: #2c2c34;
+      color: #e4e4e7;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+      place-items: center;
+      padding: 0;
+    }
+
+    .search-clear-btn.visible {
+      display: grid;
+    }
+
+    .search-clear-btn:hover {
+      background: #3d3d48;
+      color: #ffffff;
+    }
+
+    .catalog-filter-count {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: #18181d;
+      border: 1px solid #2b2b32;
+      color: #d4d4d8;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 16px;
+      padding: 4px 0 12px;
+    }
+
+    .game-card {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+      min-height: 188px;
+      background:
+        radial-gradient(circle at 82% 18%, color-mix(in srgb, var(--card-accent, #35c255) 30%, transparent), transparent 64%),
+        linear-gradient(150deg, #1b1d24 0%, #14151a 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      isolation: isolate;
+      padding: 13px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 7px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.2s ease;
+    }
+
+    .game-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--green);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(53, 194, 85, 0.35);
+    }
+
+    .game-cover-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 22% 20%, color-mix(in srgb, var(--card-accent, #35c255) 48%, transparent), transparent 60%),
+        linear-gradient(135deg, #212531 0%, #13151b 100%);
+      color: rgba(255, 255, 255, 0.22);
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .game-card.img-fallback-active .game-cover-fallback {
+      display: flex;
+    }
+
+    .game-cover {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      opacity: 0.88;
+      display: block;
+      z-index: -2;
+      pointer-events: none;
+      transform: scale(1.01);
+      transition: transform 0.35s ease, opacity 0.25s ease;
+    }
+
+    .game-card:hover .game-cover {
+      transform: scale(1.07);
+      opacity: 0.98;
+    }
+
+    .game-card-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(12, 12, 14, 0.1) 0%,
+        rgba(14, 14, 17, 0.44) 45%,
+        rgba(16, 16, 19, 0.92) 82%,
+        rgba(16, 16, 19, 0.98) 100%
+      );
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .game-badges-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 76px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .game-mini-tag {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(12, 12, 14, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(6px);
+      color: #e4e4e7;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .game-mini-tag.tag-fps {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: rgba(248, 113, 113, 0.55);
+      color: #fecaca;
+    }
+
+    .game-mini-tag.tag-sb {
+      background: rgba(168, 85, 247, 0.28);
+      border-color: rgba(192, 132, 252, 0.55);
+      color: #f3e8ff;
+    }
+
+    .catalog-empty {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 36px 16px;
+      border-radius: 16px;
+      background: #17171b;
+      border: 1px dashed #2e2e36;
+      color: var(--text-2);
+      text-align: center;
+    }
+
+    .game-players-top {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(12, 12, 14, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .game-head {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      min-width: 0;
+      margin-top: auto;
+    }
+
+    .game-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      background: #141417;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+      font-weight: 900;
+      font-size: 15px;
+      color: #ffffff;
+    }
+
+    .game-icon-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .game-title-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .game-title {
+      font-weight: 800;
+      font-size: 15.5px;
+      line-height: 1.2;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+    }
+
+    .game-stars {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+      color: #f4f4f5;
+      letter-spacing: 1px;
+      font-size: 11.5px;
+      line-height: 1;
+      opacity: 0.92;
+    }
+
+    .game-desc {
+      font-size: 12px;
+      color: #d4d4d8;
+      line-height: 1.38;
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+    }
+
+    .game-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11.5px;
+      color: #cbd5e1;
+    }
+
+    .game-room-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #e4e4e7;
+      font-weight: 700;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .game-room-badge svg {
+      flex-shrink: 0;
+    }
+
+    .game-room-badge span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .game-author {
+      font-size: 10.5px;
+      color: #a1a1aa;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 34%;
+      flex-shrink: 1;
+    }
+
+    .catalog-dev-hint {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 12.5px;
+      color: #8a8a93;
+    }
+
+    .code-inline {
+      font-family: var(--mono);
+      background: #1a1a1d;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      color: var(--blue-bright);
+    }
+
+    /* Footer */
+    .ac-footer {
+      background: var(--nav-bg);
+      border-top: 1px solid #1f1f22;
+      padding: 24px clamp(16px, 3vw, 36px);
+    }
+
+    .ac-footer-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: #8a8a93;
+    }
+
+    @media (max-width: 900px) {
+      .ac-nav-links {
+        display: none;
+      }
+      .mockup-tv {
+        width: 94%;
+        margin-right: 0;
+      }
+      .mockup-phones {
+        right: 2%;
+        gap: 8px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .launch-grid {
+        grid-template-columns: 1fr;
+      }
+      .catalog-search-box {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+      .games-grid {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        gap: 12px;
+      }
+      .game-card {
+        min-height: 166px;
+      }
+      .launcher-qr-card {
+        width: 100%;
+        justify-content: center;
+      }
+      .url-row {
+        min-width: 0;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .mockup-phones {
+        display: none;
+      }
+      .status-pill {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="ac-navbar">
+    <div class="ac-navbar-inner">
+      <a class="ac-brand" href="/">
+        <span class="ac-logo-mark">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="acNavLogoGrad" x1="6" y1="4" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#9cf21e"/>
+                <stop offset="55%" stop-color="#4ad648"/>
+                <stop offset="100%" stop-color="#2bb84c"/>
+              </linearGradient>
+            </defs>
+            <path d="M19.6 3.5C15.5 3.5 11.4 7.8 8.3 15.6C5.6 22.4 4.8 29.2 6.8 33.4C7.9 35.6 10.3 36.2 12.6 34.4C15.7 31.9 19.6 26.8 24.4 25.4C27.4 24.5 29.9 25.8 31.3 28.8C32.1 30.5 33.7 31.2 34.8 29.6C36.4 27.2 35.9 21.5 33.2 15.1C29.9 7.3 24.4 3.5 19.6 3.5ZM18.9 14.3C21.1 14.3 23.4 17.5 24.9 21.2C21.4 21.8 17.6 23.6 14.1 26.4C14.7 21.7 16.7 14.3 18.9 14.3Z" fill="url(#acNavLogoGrad)"/>
+          </svg>
+        </span>
+        <span class="ac-wordmark">AirConsole</span>
+      </a>
+
+      <div class="ac-nav-right">
+        <nav class="ac-nav-links" aria-label="Primary">
+          <a href="#games" id="nav-games">Games</a>
+          <a href="#how-it-works" id="nav-how">How it works</a>
+          <a href="#quick-join" id="nav-join">Quick Join</a>
+        </nav>
+
+        <div class="ac-nav-utils">
+          <div id="lang-toggle"></div>
+          <div class="pill status-pill" id="status-pill">
+            <span class="dot live"></span>
+            <span id="status-text" data-i18n="launcher.status_online">Edge Runtime Online</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="ac-hero">
+    <div class="ac-hero-inner">
+      <h1 id="hero-headline">Playing games together<br>has never been so easy</h1>
+      <p class="hero-sub" id="hero-sub">Use your phones as controllers and start playing instantly</p>
+
+      <div class="hero-cta-block">
+        <a class="btn btn-primary btn-hero" href="/screen" id="link-screen">Start playing now</a>
+
+        <div class="hero-secondary-row">
+          <div id="sim-card" class="hero-sim-slot">
+            <a class="btn btn-outline-green btn-sm" href="/simulator" id="link-sim" data-i18n="launcher.sim_btn">Launch Simulator</a>
+          </div>
+          <a class="btn btn-sm hero-ctrl-btn" href="/controller" id="link-ctrl" data-i18n="launcher.ctrl_btn">Join Room as Controller</a>
+        </div>
+
+        <p class="hero-caption" data-i18n="launcher.subtitle">Cloudflare Workers + SQLite Durable Objects + Unmodified AirConsole 1.12.0 SDK</p>
+      </div>
+
+      <!-- TV Monitor + 2 Upright Phone Controllers Visual Mockup -->
+      <div class="hero-stage" aria-hidden="true">
+        <div class="mockup-tv">
+          <div class="mockup-tv-bar">
+            <span class="mockup-tv-dot"></span>
+            <span class="mockup-tv-dot"></span>
+            <span class="mockup-tv-dot"></span>
+          </div>
+          <div class="mockup-tv-screen">
+            <svg viewBox="0 0 800 410" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+              <defs>
+                <linearGradient id="arenaBg" x1="0" y1="0" x2="800" y2="410" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#132238"/>
+                  <stop offset="50%" stop-color="#1a2f4a"/>
+                  <stop offset="100%" stop-color="#0d1726"/>
+                </linearGradient>
+                <radialGradient id="arenaGlow" cx="50%" cy="55%" r="55%">
+                  <stop offset="0%" stop-color="#0099ff" stop-opacity="0.28"/>
+                  <stop offset="65%" stop-color="#35c255" stop-opacity="0.06"/>
+                  <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="floorGrid" x1="400" y1="90" x2="400" y2="410" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#223a56"/>
+                  <stop offset="100%" stop-color="#121e2e"/>
+                </linearGradient>
+              </defs>
+
+              <rect width="800" height="410" fill="url(#arenaBg)"/>
+              <rect width="800" height="410" fill="url(#arenaGlow)"/>
+
+              <!-- Isometric Arena Floor & Walls -->
+              <polygon points="85,115 715,115 785,410 15,410" fill="url(#floorGrid)" stroke="#2e7dff" stroke-opacity="0.45" stroke-width="2"/>
+              <g stroke="#38bdf8" stroke-opacity="0.16" stroke-width="1.2">
+                <line x1="200" y1="115" x2="150" y2="410"/>
+                <line x1="320" y1="115" x2="300" y2="410"/>
+                <line x1="480" y1="115" x2="500" y2="410"/>
+                <line x1="600" y1="115" x2="650" y2="410"/>
+                <line x1="68" y1="185" x2="732" y2="185"/>
+                <line x1="48" y1="265" x2="752" y2="265"/>
+                <line x1="28" y1="345" x2="772" y2="345"/>
+              </g>
+
+              <!-- 3D Arena Obstacles -->
+              <g>
+                <!-- Center Octagonal Pillar -->
+                <polygon points="358,178 442,178 468,212 454,268 346,268 332,212" fill="#0d1117" stroke="#4f8cff" stroke-width="2"/>
+                <polygon points="366,184 434,184 452,208 348,208" fill="#1e293b"/>
+                <circle cx="400" cy="196" r="9" fill="#0099ff" opacity="0.85"/>
+                <!-- Left Barrier -->
+                <polygon points="150,218 258,248 250,295 142,265" fill="#111827" stroke="#22d3ee" stroke-width="2"/>
+                <polygon points="150,218 258,248 272,232 164,202" fill="#233349"/>
+                <!-- Right Barrier -->
+                <polygon points="535,235 645,205 655,252 545,282" fill="#111827" stroke="#35c255" stroke-width="2"/>
+                <polygon points="535,235 645,205 630,190 520,220" fill="#20383a"/>
+              </g>
+
+              <!-- Neon Dash Trails & Players -->
+              <path d="M185 352 Q265 305 322 332" stroke="#22d3ee" stroke-width="7" stroke-linecap="round" opacity="0.45"/>
+              <circle cx="322" cy="332" r="15" fill="#22d3ee" stroke="#ffffff" stroke-width="3"/>
+              <path d="M620 340 Q550 300 492 325" stroke="#f43f5e" stroke-width="7" stroke-linecap="round" opacity="0.45"/>
+              <circle cx="492" cy="325" r="15" fill="#f43f5e" stroke="#ffffff" stroke-width="3"/>
+              <!-- Glowing Energy Orb -->
+              <circle cx="402" cy="336" r="11" fill="#35c255"/>
+              <circle cx="402" cy="336" r="22" fill="#35c255" opacity="0.22"/>
+
+              <!-- Top Player Score HUD (AirConsole Style) -->
+              <g transform="translate(26, 20)">
+                <rect width="128" height="36" rx="6" fill="#0e141f" fill-opacity="0.92" stroke="#22d3ee" stroke-width="1.5"/>
+                <rect x="6" y="6" width="24" height="24" rx="5" fill="#164e63"/>
+                <text x="18" y="23" text-anchor="middle" fill="#67e8f9" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="800">N</text>
+                <text x="40" y="23" fill="#e2e8f0" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700">Nova</text>
+                <rect x="96" y="5" width="26" height="26" rx="4" fill="#22d3ee"/>
+                <text x="109" y="23" text-anchor="middle" fill="#08131d" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="900">3</text>
+              </g>
+
+              <g transform="translate(168, 20)">
+                <rect width="128" height="36" rx="6" fill="#0e141f" fill-opacity="0.92" stroke="#f43f5e" stroke-width="1.5"/>
+                <rect x="6" y="6" width="24" height="24" rx="5" fill="#4c1d2c"/>
+                <text x="18" y="23" text-anchor="middle" fill="#fda4af" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="800">V</text>
+                <text x="40" y="23" fill="#e2e8f0" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700">Vortex</text>
+                <rect x="96" y="5" width="26" height="26" rx="4" fill="#f43f5e"/>
+                <text x="109" y="23" text-anchor="middle" fill="#ffffff" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="900">2</text>
+              </g>
+
+              <g transform="translate(310, 20)">
+                <rect width="128" height="36" rx="6" fill="#0e141f" fill-opacity="0.92" stroke="#35c255" stroke-width="1.5"/>
+                <rect x="6" y="6" width="24" height="24" rx="5" fill="#14532d"/>
+                <text x="18" y="23" text-anchor="middle" fill="#86efac" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="800">G</text>
+                <text x="40" y="23" fill="#e2e8f0" font-family="Inter,Segoe UI,sans-serif" font-size="13" font-weight="700">Guest 3</text>
+                <rect x="96" y="5" width="26" height="26" rx="4" fill="#35c255"/>
+                <text x="109" y="23" text-anchor="middle" fill="#07190c" font-family="Inter,Segoe UI,sans-serif" font-size="14" font-weight="900">1</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="mockup-phones">
+          <div class="mockup-phone">
+            <div class="mockup-phone-notch"></div>
+            <div class="mockup-phone-screen phone-teal">
+              <div class="phone-ac-pill">
+                <svg width="12" height="12" viewBox="0 0 40 40" fill="none"><path d="M19.6 3.5C15.5 3.5 11.4 7.8 8.3 15.6C5.6 22.4 4.8 29.2 6.8 33.4C7.9 35.6 10.3 36.2 12.6 34.4C15.7 31.9 19.6 26.8 24.4 25.4C27.4 24.5 29.9 25.8 31.3 28.8C32.1 30.5 33.7 31.2 34.8 29.6C36.4 27.2 35.9 21.5 33.2 15.1C29.9 7.3 24.4 3.5 19.6 3.5Z" fill="#7ce823"/></svg>
+              </div>
+              <span class="phone-label">NOVA • P1</span>
+              <div class="phone-dpad">
+                <div class="phone-dpad-inner"></div>
+              </div>
+              <div class="phone-action-pill">TAP TO DASH</div>
+            </div>
+          </div>
+
+          <div class="mockup-phone">
+            <div class="mockup-phone-notch"></div>
+            <div class="mockup-phone-screen phone-coral">
+              <div class="phone-ac-pill">
+                <svg width="12" height="12" viewBox="0 0 40 40" fill="none"><path d="M19.6 3.5C15.5 3.5 11.4 7.8 8.3 15.6C5.6 22.4 4.8 29.2 6.8 33.4C7.9 35.6 10.3 36.2 12.6 34.4C15.7 31.9 19.6 26.8 24.4 25.4C27.4 24.5 29.9 25.8 31.3 28.8C32.1 30.5 33.7 31.2 34.8 29.6C36.4 27.2 35.9 21.5 33.2 15.1C29.9 7.3 24.4 3.5 19.6 3.5Z" fill="#7ce823"/></svg>
+              </div>
+              <span class="phone-label">VORTEX • P2</span>
+              <div class="phone-dpad">
+                <div class="phone-dpad-inner"></div>
+              </div>
+              <div class="phone-action-pill">SHAKE TO SHOOT</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="main-container">
+    <!-- How it works / Launch Modes -->
+    <section id="how-it-works">
+      <div class="section-header-center">
+        <div class="console-equation" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+          <span class="eq-op">+</span>
+          <svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="24" height="15" rx="2"/><line x1="9" y1="21" x2="19" y2="21"/><line x1="14" y1="18" x2="14" y2="21"/></svg>
+          <span class="eq-op">=</span>
+          <svg width="28" height="24" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="24" height="12" rx="6"/><line x1="8" y1="12" x2="12" y2="12"/><line x1="10" y1="10" x2="10" y2="14"/><circle cx="18" cy="11" r="1" fill="currentColor"/><circle cx="21" cy="13" r="1" fill="currentColor"/></svg>
+        </div>
+        <h3 id="how-heading">Phones + Screen = Console</h3>
+        <p id="how-sub">Open a room on your TV or PC browser, scan the QR code with any smartphone, and play together instantly.</p>
+      </div>
+
+      <div class="launch-grid">
+        <div class="mode-card sim-only">
+          <span class="card-badge" data-i18n="launcher.sim_badge">Instant Dev Testing</span>
+          <h2 data-i18n="launcher.sim_title">Single-Window Simulator</h2>
+          <p data-i18n="launcher.sim_desc">Creates a live room, pairs 2 virtual phone Controllers into the room, then lets you pick a game inside the room.</p>
+          <a class="btn btn-outline-green btn-sm" href="/simulator" data-i18n="launcher.sim_btn">Launch Simulator</a>
+        </div>
+
+        <div class="mode-card mode-featured">
+          <span class="card-badge badge-green" data-i18n="launcher.screen_badge">Host Display</span>
+          <h2 data-i18n="launcher.screen_title">TV / PC Screen</h2>
+          <p data-i18n="launcher.screen_desc">Creates a 6-digit room code + inline SVG QR Code. Once players join the room, pick a game together to play.</p>
+          <a class="btn btn-primary btn-sm" href="/screen" data-i18n="launcher.screen_btn">Create Room on Screen</a>
+        </div>
+
+        <div class="mode-card">
+          <span class="card-badge" data-i18n="launcher.ctrl_badge">Mobile Gamepad</span>
+          <h2 data-i18n="launcher.ctrl_title">Phone Controller</h2>
+          <p data-i18n="launcher.ctrl_desc">Scan the Screen QR code or enter the 6-digit room code to join a room first, then pick a game and play.</p>
+          <a class="btn btn-sm" href="/controller" data-i18n="launcher.ctrl_btn">Join Room as Controller</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick-Join QR Panel -->
+    <section class="quick-panel" id="quick-join">
+      <div class="panel-head">
+        <h3 data-i18n="launcher.quick_url_title">Controller Quick-Join URL</h3>
+        <span class="pill room-status-pill" id="active-room-pill">No active room on your IP yet</span>
+      </div>
+      <div class="quick-join-wrap">
+        <div class="launcher-qr-card">
+          <div class="qr-frame" id="launcher-qr"></div>
+          <div class="qr-meta">
+            <span class="qr-meta-kicker" data-i18n="launcher.qr_title">Scan QR to Join</span>
+            <span id="launcher-qr-label" class="qr-meta-value">/controller</span>
+          </div>
+        </div>
+        <div class="url-row">
+          <span id="controller-url">Loading…</span>
+          <button class="btn btn-primary btn-sm" id="btn-copy-url" type="button" data-i18n="common.copy">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- AirConsole Games Catalog (1:1 03-games-catalog.png) -->
+    <section id="games">
+      <div class="section-header-center">
+        <h3 id="catalog-headline">Games for every group and mood</h3>
+        <p id="catalog-sub">Play local multiplayer games together on one screen using smartphones as controllers. Join a room to unlock and launch any title in your library.</p>
+      </div>
+
+      <div class="catalog-meta-bar">
+        <p class="catalog-count" id="games-heading">Installed Games Catalog (0)</p>
+        <div class="platform-bar" aria-hidden="true">
+          <span class="platform-pill active">PC</span>
+          <span class="platform-pill">TV &amp; Browser</span>
+          <span class="platform-pill">iOS &amp; Android Controllers</span>
+        </div>
+        <span class="room-only-banner">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span data-i18n="launcher.games_room_only_note">Games can only be selected and played after joining a room</span>
+        </span>
+      </div>
+
+      <div class="catalog-toolbar" id="catalog-toolbar">
+        <div class="catalog-toolbar-top">
+          <div class="cat-pills-row" id="launcher-cat-bar" role="tablist" aria-label="Game categories"></div>
+          <div class="catalog-search-box">
+            <div class="catalog-search-field">
+              <span class="catalog-search-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </span>
+              <input id="launcher-search" type="search" maxlength="64" autocomplete="off" data-i18n-placeholder="catalog.search_placeholder" placeholder="Search games or tags (FPS, Racing, 2P)…" aria-label="Search games" />
+              <button class="search-clear-btn" id="btn-launcher-search-clear" type="button" data-i18n-title="catalog.search_clear" title="Clear search" aria-label="Clear search">✕</button>
+            </div>
+            <span class="catalog-filter-count" id="launcher-filter-count">0 / 0</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="games-grid" id="games-grid"></div>
+
+      <div class="catalog-dev-hint">
+        <span data-i18n="launcher.games_hint_prefix">Drop games into</span>
+        <span class="code-inline">public/games/&lt;id&gt;/</span>
+        <span data-i18n="launcher.games_hint_mid">and run</span>
+        <span class="code-inline">npm run build:games</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ac-footer">
+    <div class="ac-footer-inner">
+      <div class="ac-brand" style="font-size:17px;">
+        <span class="ac-logo-mark" style="width:24px;height:24px;">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M19.6 3.5C15.5 3.5 11.4 7.8 8.3 15.6C5.6 22.4 4.8 29.2 6.8 33.4C7.9 35.6 10.3 36.2 12.6 34.4C15.7 31.9 19.6 26.8 24.4 25.4C27.4 24.5 29.9 25.8 31.3 28.8C32.1 30.5 33.7 31.2 34.8 29.6C36.4 27.2 35.9 21.5 33.2 15.1C29.9 7.3 24.4 3.5 19.6 3.5ZM18.9 14.3C21.1 14.3 23.4 17.5 24.9 21.2C21.4 21.8 17.6 23.6 14.1 26.4C14.7 21.7 16.7 14.3 18.9 14.3Z" fill="#35c255"/>
+          </svg>
+        </span>
+        <span class="ac-wordmark">AirConsole</span>
+      </div>
+      <span data-i18n="launcher.subtitle">Cloudflare Workers + SQLite Durable Objects + Unmodified AirConsole 1.12.0 SDK</span>
+    </div>
+  </footer>
+
+  <script>
+    const i18n = window.AC_I18N;
+    let lastInfo = null;
+    let isOnline = true;
+    let activeCategory = "all";
+    let searchQuery = "";
+    let lastCatalogKey = "";
+
+    const launcherCatBar = document.getElementById("launcher-cat-bar");
+    const launcherSearchInput = document.getElementById("launcher-search");
+    const btnLauncherSearchClear = document.getElementById("btn-launcher-search-clear");
+    const launcherFilterCount = document.getElementById("launcher-filter-count");
+
+    const EXTRA_COPY = {
+      en: {
+        navGames: "Games",
+        navHow: "How it works",
+        navJoin: "Quick Join",
+        heroHeadlineHtml: "Playing games together<br>has never been so easy",
+        heroSub: "Use your phones as controllers and start playing instantly",
+        heroCta: "Start playing now",
+        howHeading: "Phones + Screen = Console",
+        howSub: "Open a room on your TV or PC browser, scan the QR code with any smartphone, and play together instantly.",
+        catalogHeadline: "Games for every group and mood",
+        catalogSub: "Play local multiplayer games together on one screen using smartphones as controllers. Join a room to unlock and launch any title in your library.",
+      },
+      vi: {
+        navGames: "Trò chơi",
+        navHow: "Cách chơi",
+        navJoin: "Kết nối nhanh",
+        heroHeadlineHtml: "Chơi game cùng nhau<br>chưa bao giờ dễ đến thế",
+        heroSub: "Dùng điện thoại làm tay cầm và bắt đầu chơi ngay lập tức",
+        heroCta: "Bắt đầu chơi ngay",
+        howHeading: "Điện thoại + Màn hình = Console",
+        howSub: "Mở phòng trên trình duyệt TV hoặc PC, quét mã QR bằng điện thoại và chơi cùng nhau ngay lập tức.",
+        catalogHeadline: "Trò chơi cho mọi nhóm bạn và mọi cuộc vui",
+        catalogSub: "Chơi game nhiều người trên cùng một màn hình bằng điện thoại làm tay cầm. Vào phòng để mở khóa và chọn trò chơi.",
+      },
+    };
+
+    function getControllerUrl() {
+      const lang = encodeURIComponent(i18n.getLang());
+      if (lastInfo && lastInfo.latestRawCode) {
+        return `${window.location.origin}/controller?code=${encodeURIComponent(lastInfo.latestRawCode)}&lang=${lang}`;
+      }
+      return `${window.location.origin}/controller?lang=${lang}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function applyHeroCopy() {
+      const copy = EXTRA_COPY[i18n.getLang()] || EXTRA_COPY.en;
+      document.getElementById("nav-games").textContent = copy.navGames;
+      document.getElementById("nav-how").textContent = copy.navHow;
+      document.getElementById("nav-join").textContent = copy.navJoin;
+      document.getElementById("hero-headline").innerHTML = copy.heroHeadlineHtml;
+      document.getElementById("hero-sub").textContent = copy.heroSub;
+      document.getElementById("link-screen").textContent = copy.heroCta;
+      document.getElementById("how-heading").textContent = copy.howHeading;
+      document.getElementById("how-sub").textContent = copy.howSub;
+      document.getElementById("catalog-headline").textContent = copy.catalogHeadline;
+      document.getElementById("catalog-sub").textContent = copy.catalogSub;
+    }
+
+    function renderCategoryBar(games) {
+      if (!launcherCatBar) return;
+      const counts = i18n.getCategoryCounts(games);
+      launcherCatBar.innerHTML = "";
+      for (const cat of i18n.CATEGORIES) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-chip" + (activeCategory === cat.id ? " active" : "");
+        btn.dataset.category = cat.id;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", activeCategory === cat.id ? "true" : "false");
+        btn.innerHTML = `<span>${escapeHtml(i18n.t(cat.key))}</span><span class="cat-count">${counts[cat.id] || 0}</span>`;
+        btn.addEventListener("click", () => {
+          if (activeCategory === cat.id) return;
+          activeCategory = cat.id;
+          renderGamesCatalog(games, true);
+        });
+        launcherCatBar.appendChild(btn);
+      }
+    }
+
+    function renderGamesCatalog(games, force = false) {
+      const list = Array.isArray(games) ? games : [];
+      const key = JSON.stringify([i18n.getLang(), activeCategory, searchQuery, list.map((g) => g.id)]);
+      if (!force && key === lastCatalogKey) return;
+      lastCatalogKey = key;
+
+      renderCategoryBar(list);
+
+      const filtered = list.filter(
+        (g) => i18n.matchesCategory(g, activeCategory) && i18n.matchesSearch(g, searchQuery)
+      );
+
+      if (launcherFilterCount) {
+        launcherFilterCount.textContent = `${filtered.length} / ${list.length}`;
+      }
+      if (btnLauncherSearchClear) {
+        btnLauncherSearchClear.classList.toggle("visible", searchQuery.length > 0);
+      }
+
+      const grid = document.getElementById("games-grid");
+      grid.innerHTML = "";
+
+      if (!list.length) {
+        grid.innerHTML = `<p style="color:var(--text-2);font-size:14px;text-align:center;grid-column:1/-1;">${escapeHtml(i18n.t("launcher.no_games"))}</p>`;
+        return;
+      }
+
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "catalog-empty";
+        empty.innerHTML = `
+          <div style="font-size:15px;font-weight:700;color:#e4e4e7;">${escapeHtml(i18n.t("catalog.no_matches"))}</div>
+          <button type="button" class="btn btn-sm btn-primary" id="btn-launcher-reset-filters">${escapeHtml(i18n.t("catalog.reset_filters"))}</button>
+        `;
+        const resetBtn = empty.querySelector("#btn-launcher-reset-filters");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            activeCategory = "all";
+            searchQuery = "";
+            if (launcherSearchInput) launcherSearchInput.value = "";
+            renderGamesCatalog(list, true);
+          });
+        }
+        grid.appendChild(empty);
+        return;
+      }
+
+      const personSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+      const lockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach((g, idx) => {
+        const loc = i18n.localizeGame(g);
+        const card = document.createElement("div");
+        card.className = "game-card";
+        card.dataset.gameId = g.id;
+        card.style.setProperty("--card-accent", g.accent || "#35c255");
+
+        const fallback = document.createElement("div");
+        fallback.className = "game-cover-fallback";
+        fallback.setAttribute("aria-hidden", "true");
+        fallback.textContent = i18n.getGameMonogram(loc.name || g.id);
+        card.appendChild(fallback);
+
+        const bgUrl = g.backgroundUrl || g.iconUrl || "";
+        if (bgUrl) {
+          const img = document.createElement("img");
+          img.className = "game-cover";
+          img.src = bgUrl;
+          img.alt = loc.name;
+          img.loading = idx < 8 ? "eager" : "lazy";
+          img.decoding = "async";
+          img.addEventListener("error", () => {
+            img.style.display = "none";
+            card.classList.add("img-fallback-active");
+          });
+          card.appendChild(img);
+        } else {
+          card.classList.add("img-fallback-active");
+        }
+
+        const scrim = document.createElement("div");
+        scrim.className = "game-card-scrim";
+        card.appendChild(scrim);
+
+        const badgesTop = document.createElement("div");
+        badgesTop.className = "game-badges-top";
+        const isFps = String(g.controllerTemplate || "").toLowerCase() === "fps" ||
+          (Array.isArray(g.tags) && g.tags.some((t) => String(t).toLowerCase() === "fps"));
+        if (isFps) {
+          const b = document.createElement("span");
+          b.className = "game-mini-tag tag-fps";
+          b.textContent = i18n.t("ctrl.badge_fps");
+          badgesTop.appendChild(b);
+        }
+        if (i18n.hasSplitBrain(g)) {
+          const b = document.createElement("span");
+          b.className = "game-mini-tag tag-sb";
+          b.textContent = i18n.t("ctrl.badge_split_brain");
+          badgesTop.appendChild(b);
+        } else if (!isFps && Array.isArray(g.tags)) {
+          const genre = g.tags.find((t) => !/^(portal|local|cloudflare|sdk.*|\d+(-\d+)?p)$/i.test(String(t || "").trim()));
+          if (genre) {
+            const b = document.createElement("span");
+            b.className = "game-mini-tag";
+            b.textContent = genre;
+            badgesTop.appendChild(b);
+          }
+        }
+        if (badgesTop.childNodes.length) card.appendChild(badgesTop);
+
+        const playerLabel =
+          g.minPlayers === g.maxPlayers
+            ? String(g.minPlayers)
+            : `${g.minPlayers} - ${g.maxPlayers}`;
+
+        const playersEl = document.createElement("span");
+        playersEl.className = "game-players-top";
+        playersEl.innerHTML = `${personSvg}<span>${escapeHtml(playerLabel)}</span>`;
+        card.appendChild(playersEl);
+
+        const headEl = document.createElement("div");
+        headEl.className = "game-head";
+        headEl.innerHTML = `
+          <div class="game-title-col">
+            <div class="game-title">${escapeHtml(loc.name)}</div>
+            <span class="game-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+          </div>
+        `;
+        card.appendChild(headEl);
+
+        const descEl = document.createElement("p");
+        descEl.className = "game-desc";
+        descEl.textContent = loc.description || "";
+        card.appendChild(descEl);
+
+        const footEl = document.createElement("div");
+        footEl.className = "game-footer";
+        footEl.innerHTML = `
+          <span class="game-room-badge">${lockSvg}<span>${escapeHtml(i18n.t("launcher.game_room_badge"))}</span></span>
+          <span class="game-author">${escapeHtml(g.author || "")}</span>
+        `;
+        card.appendChild(footEl);
+
+        frag.appendChild(card);
+      });
+      grid.appendChild(frag);
+    }
+
+    function renderLauncher(forceCatalog = false) {
+      i18n.applyDom(document);
+      applyHeroCopy();
+      document.title = i18n.t("launcher.title");
+
+      const ctrlUrl = getControllerUrl();
+      document.getElementById("controller-url").textContent = ctrlUrl;
+      if (window.QRCodeSVG) {
+        try {
+          document.getElementById("launcher-qr").innerHTML = window.QRCodeSVG.encode(ctrlUrl);
+        } catch {}
+      }
+      document.getElementById("launcher-qr-label").textContent =
+        lastInfo && lastInfo.latestRoom
+          ? i18n.t("launcher.qr_room_hint", { code: lastInfo.latestRoom })
+          : i18n.t("launcher.qr_ctrl_hint");
+
+      const statusEl = document.getElementById("status-text");
+      statusEl.textContent = isOnline
+        ? i18n.t("launcher.status_online")
+        : i18n.t("launcher.status_offline");
+
+      if (!lastInfo) {
+        document.getElementById("active-room-pill").textContent = i18n.t("launcher.no_active_room");
+        document.getElementById("games-heading").textContent = i18n.t("launcher.games_heading", { count: 0 });
+        renderCategoryBar([]);
+        return;
+      }
+
+      const simCard = document.getElementById("sim-card");
+      simCard.style.display = lastInfo.simulatorEnabled ? "" : "none";
+      document.querySelectorAll(".sim-only").forEach((el) => {
+        el.style.display = lastInfo.simulatorEnabled ? "" : "none";
+      });
+
+      const roomPill = document.getElementById("active-room-pill");
+      roomPill.textContent = lastInfo.latestRoom
+        ? i18n.t("launcher.active_room", { code: lastInfo.latestRoom })
+        : i18n.t("launcher.no_active_room");
+
+      const games = lastInfo.games || [];
+      document.getElementById("games-heading").textContent = i18n.t("launcher.games_heading", {
+        count: games.length,
+      });
+
+      renderGamesCatalog(games, forceCatalog);
+    }
+
+    if (launcherSearchInput) {
+      launcherSearchInput.addEventListener("input", () => {
+        searchQuery = launcherSearchInput.value;
+        renderGamesCatalog((lastInfo && lastInfo.games) || [], true);
+      });
+      launcherSearchInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && searchQuery) {
+          searchQuery = "";
+          launcherSearchInput.value = "";
+          renderGamesCatalog((lastInfo && lastInfo.games) || [], true);
+        }
+      });
+    }
+
+    if (btnLauncherSearchClear) {
+      btnLauncherSearchClear.addEventListener("click", () => {
+        searchQuery = "";
+        if (launcherSearchInput) {
+          launcherSearchInput.value = "";
+          launcherSearchInput.focus();
+        }
+        renderGamesCatalog((lastInfo && lastInfo.games) || [], true);
+      });
+    }
+
+    const btnCopy = document.getElementById("btn-copy-url");
+    btnCopy.addEventListener("click", () => {
+      navigator.clipboard?.writeText(getControllerUrl()).catch(() => {});
+      btnCopy.textContent = i18n.t("common.copied");
+      setTimeout(() => { btnCopy.textContent = i18n.t("common.copy"); }, 1200);
+    });
+
+    i18n.mountToggle(document.getElementById("lang-toggle"), () => {
+      renderLauncher(true);
+    });
+
+    async function loadInfo() {
+      try {
+        const res = await fetch("/api/info");
+        lastInfo = await res.json();
+        isOnline = true;
+      } catch {
+        isOnline = false;
+      }
+      renderLauncher(false);
+    }
+
+    renderLauncher(true);
+    loadInfo();
+    setInterval(loadInfo, 5000);
+  </script>
+</body>
+</html>

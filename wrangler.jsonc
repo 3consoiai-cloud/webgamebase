@@ -1,0 +1,56 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "3consoi-airconsole",
+  "main": "src/index.js",
+  "compatibility_date": "2025-03-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "workers_dev": true,
+
+  // Workers Static Assets (serves public/ with Worker executing first for API/WS/headers)
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+
+  // Service Binding to same-account Workers (avoids Error 1042 on *.workers.dev subrequests)
+  "services": [
+    { "binding": "EVOWARS_SERVICE", "service": "3consoi-evowars" },
+    { "binding": "BALLPOOL_SERVICE", "service": "3consoi-8ballpool" }
+  ],
+
+  // SQLite-backed Durable Objects (works on BOTH Cloudflare Workers Free and Paid plans!)
+  "durable_objects": {
+    "bindings": [
+      { "name": "GAME_ROOM", "class_name": "GameRoomDO" },
+      { "name": "PLATFORM_STORE", "class_name": "PlatformStoreDO" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["GameRoomDO", "PlatformStoreDO"]
+    }
+  ],
+
+  // Runtime environment flags (override for production via Cloudflare Dashboard or wrangler.jsonc)
+  "vars": {
+    "ENABLE_SIMULATOR": "false",
+    "AUTO_ROLE_REDIRECT": "true",
+    "ALLOWED_ORIGINS": "",
+    "MAX_CONTROLLERS": "16",
+    "MSG_RATE_LIMIT_PER_SEC": "30"
+  }
+
+  // Uncomment to attach a Custom Domain directly via Wrangler:
+  // ,"routes": [
+  //   { "pattern": "game.yourdomain.com", "custom_domain": true }
+  // ]
+}

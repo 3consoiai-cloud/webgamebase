@@ -1,0 +1,5094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AirConsole Controller — Cloudflare Edge</title>
+  <link rel="stylesheet" href="/host-common.css" />
+  <script src="/i18n.js"></script>
+  <script src="/qr-svg.js"></script>
+  <script src="/avatar-studio.js"></script>
+  <script src="/winner-card.js"></script>
+  <script src="/gauntlet-studio.js"></script>
+  <script src="/bridges/spectator-deck.js"></script>
+  <style>
+    :root {
+      --ac-bar: #1a1a1a;
+      --ac-canvas: #1f1f1f;
+      --ac-canvas-deep: #1f1f1f;
+      --ac-profile-bg: #2d2d2d;
+      --ac-control-bg: #1f1f1f;
+      --ac-btn-face: #3b3b3b;
+      --ac-btn-hover: #494949;
+      --ac-btn-active: #575757;
+      --ac-btn-lip: #2b2b2b;
+      --ac-surface: #262626;
+      --ac-surface-hi: #323232;
+      --ac-border: #383838;
+      --ac-border-subtle: rgba(255, 255, 255, 0.1);
+      --ac-green: #35c255;
+      --ac-green-hover: #2eb34b;
+      --ac-green-bright: #3ad45e;
+      --ac-blue: #4a90ff;
+      --ac-red: #e5253e;
+      --ac-text: #ffffff;
+      --ac-text-sub: #c4c4c9;
+      --ac-text-muted: #9898a0;
+      --ctrl-bar-h: 44px;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: #1f1f1f;
+      color: var(--ac-text);
+      touch-action: manipulation;
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+
+    /* ── 1. Sleek AirConsole Charcoal Top Bar ── */
+    .ctrl-bar {
+      height: calc(var(--ctrl-bar-h) + env(safe-area-inset-top, 0px));
+      min-height: calc(var(--ctrl-bar-h) + env(safe-area-inset-top, 0px));
+      background: #1a1a1a;
+      border-bottom: 1px solid #262626;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
+      gap: 8px;
+      font-size: 13px;
+      z-index: 20;
+      flex-shrink: 0;
+    }
+
+    body.is-embed {
+      --ctrl-bar-h: 36px;
+    }
+
+    body.is-embed .ctrl-bar {
+      height: 36px;
+      min-height: 36px;
+      padding: 0 9px;
+      font-size: 12px;
+      background: #181818;
+      border-bottom-color: #2b2b2b;
+    }
+
+    body.is-embed #btn-ctrl-fs,
+    body.is-embed #btn-ctrl-more {
+      display: none !important;
+    }
+
+    .ctrl-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .ctrl-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ac-emblem {
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    body.is-embed .ac-emblem {
+      width: 17px;
+      height: 17px;
+    }
+
+    #ws-dot.dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #63636a;
+      flex-shrink: 0;
+    }
+
+    #ws-dot.dot.live {
+      background: var(--ac-green);
+      box-shadow: 0 0 8px rgba(53, 194, 85, 0.8);
+    }
+
+    #ws-dot.dot.warn {
+      background: #fbbf24;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.6);
+    }
+
+    #ws-dot.dot.err {
+      background: var(--ac-red);
+      box-shadow: 0 0 8px rgba(229, 37, 62, 0.65);
+    }
+
+    #status-label {
+      font-weight: 700;
+      color: var(--ac-text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.01em;
+    }
+
+    #room-label {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: var(--ac-green-bright);
+      background: rgba(53, 194, 85, 0.12);
+      border: 1px solid rgba(53, 194, 85, 0.3);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    #room-label:empty {
+      display: none;
+    }
+
+    body.is-embed #room-label {
+      font-size: 11px;
+      padding: 2px 7px;
+    }
+
+    /* Top bar sleek AirConsole pill controls */
+    .ctrl-bar .btn-sm {
+      min-height: 30px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 999px;
+      background: #333333;
+      border: 1px solid #444444;
+      color: #ffffff;
+      box-shadow: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .btn, button {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .ctrl-bar .btn-sm:focus:not(:focus-visible) {
+      outline: none;
+    }
+
+    .ctrl-bar .btn-sm:hover:not(:disabled) {
+      background: #424242;
+      border-color: #555555;
+    }
+
+    .ctrl-bar .btn-danger.btn-sm {
+      background: rgba(229, 37, 62, 0.14);
+      border-color: rgba(229, 37, 62, 0.42);
+      color: #ff8595;
+    }
+
+    .ctrl-bar .btn-danger.btn-sm:hover:not(:disabled) {
+      background: rgba(229, 37, 62, 0.26);
+      border-color: rgba(229, 37, 62, 0.65);
+      color: #ffffff;
+    }
+
+    body.is-embed .ctrl-bar .btn-sm {
+      min-height: 24px;
+      padding: 2px 8px;
+      font-size: 11px;
+    }
+
+    /* EN | VI toggle restyled to AirConsole charcoal + green */
+    .ctrl-bar .lang-toggle {
+      background: #1c1c1f;
+      border: 1px solid #2e2e34;
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .ctrl-bar .lang-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ac-text-sub);
+      border-radius: 999px;
+    }
+
+    .ctrl-bar .lang-btn:hover {
+      color: #ffffff;
+    }
+
+    .ctrl-bar .lang-btn.active {
+      background: var(--ac-green);
+      color: #08120a;
+    }
+
+    body.is-embed .ctrl-bar .lang-btn {
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+
+    .ctrl-bar.vibrate-pulse {
+      animation: hapticPulse 0.18s ease-out;
+    }
+
+    @keyframes hapticPulse {
+      0% { box-shadow: inset 0 0 0 2px var(--ac-green), 0 0 18px rgba(53, 194, 85, 0.65); }
+      100% { box-shadow: none; }
+    }
+
+    /* Orientation banner in normal flex flow between #ctrl-bar and #ctrl-stage (non-blocking) */
+    .orient-banner {
+      background: #28200d;
+      border-bottom: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      padding: 5px max(10px, env(safe-area-inset-right, 0px)) 5px max(10px, env(safe-area-inset-left, 0px));
+      font-size: 12px;
+      font-weight: 700;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 19;
+    }
+
+    .orient-banner.visible {
+      display: flex;
+    }
+
+    .orient-banner-text {
+      min-width: 0;
+      flex: 1;
+      text-align: left;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .orient-banner-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .orient-banner-btn {
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      background: rgba(251, 191, 36, 0.14);
+      color: #fef3c7;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+
+    .orient-banner-btn.primary {
+      background: #f59e0b;
+      border-color: transparent;
+      color: #1c1002;
+    }
+
+    .orient-banner-btn.dismiss {
+      padding: 3px 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #fde68a;
+    }
+
+    /* ── Stage & Game Iframe ── */
+    .ctrl-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--ac-canvas-deep);
+    }
+
+    .ctrl-stage.vibrate-flash::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 3px solid rgba(53, 194, 85, 0.78);
+      pointer-events: none;
+      z-index: 40;
+      animation: fadeOut 0.22s ease-out forwards;
+    }
+
+    @keyframes fadeOut {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+
+    #controller-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+
+    /* ── Overlays Shared ── */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      z-index: 15;
+    }
+
+    .overlay.visible {
+      display: flex;
+    }
+
+    /* ── 2. Iconic AirConsole Connect Code Screen (#join-overlay) ── */
+    #join-overlay {
+      padding: 18px max(18px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
+      background:
+        radial-gradient(circle at 50% 0%, rgba(53, 194, 85, 0.07), transparent 46%),
+        #19191b;
+    }
+
+    body.is-embed #join-overlay {
+      padding: 10px 14px;
+    }
+
+    .join-card {
+      width: min(356px, 100%);
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    body.is-embed .join-card {
+      width: min(380px, 100%);
+      background: var(--ac-surface);
+      border: 1px solid var(--ac-border);
+      border-radius: 16px;
+      padding: 14px 16px;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .join-brand-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 4px;
+      width: 100%;
+    }
+
+    .join-brand-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .join-brand-emblem {
+      width: 24px;
+      height: 24px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .join-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ac-text);
+      line-height: 1.2;
+    }
+
+    .join-subtitle {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--ac-text-sub);
+      line-height: 1.4;
+      max-width: 310px;
+    }
+
+    body.is-embed .join-brand-emblem { width: 18px; height: 18px; }
+    body.is-embed .join-title { font-size: 16px; }
+    body.is-embed .join-subtitle { font-size: 11.5px; }
+
+    /* Framed AirConsole Code Box (08-mobile-controller-connect-code.png) */
+    .code-field {
+      width: 100%;
+      max-width: 316px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--ac-text-muted);
+      padding-left: 2px;
+    }
+
+    .code-box {
+      width: 100%;
+      height: 58px;
+      background: #000000;
+      border: 2.5px solid var(--ac-blue);
+      border-radius: 12px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 0 0 3px rgba(74, 144, 255, 0.16), 0 10px 24px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .code-box:focus-within {
+      border-color: #67a5ff;
+      box-shadow: 0 0 0 4px rgba(74, 144, 255, 0.24), 0 10px 26px rgba(0, 0, 0, 0.5);
+    }
+
+    body.is-embed .code-box {
+      height: 46px;
+      padding: 0 12px;
+      gap: 10px;
+    }
+
+    .code-ticket-icon {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    body.is-embed .code-ticket-icon {
+      width: 22px;
+      height: 22px;
+    }
+
+    .code-input {
+      width: 100%;
+      min-width: 0;
+      border: 0 !important;
+      background: transparent !important;
+      padding: 0 !important;
+      min-height: 0 !important;
+      height: 100%;
+      outline: none;
+      font-family: var(--mono);
+      font-size: 28px !important;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: left;
+      color: #ffffff !important;
+      caret-color: #b3b3b8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .code-input::placeholder {
+      color: #46464f;
+      font-weight: 600;
+    }
+
+    body.is-embed .code-input {
+      font-size: 22px !important;
+    }
+
+    /* Interactive Circular Touch Keypad (08-mobile-controller-connect-code.png) */
+    .ac-keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 72px);
+      justify-content: center;
+      gap: 13px 20px;
+      padding: 4px 0;
+      width: 100%;
+    }
+
+    .keypad-btn {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      background: radial-gradient(circle at 50% 18%, #2b2b2f 0%, #222225 75%, #1e1e21 100%);
+      box-shadow:
+        0 9px 20px rgba(0, 0, 0, 0.48),
+        0 2px 5px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      color: #e6e6eb;
+      font-family: var(--font);
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .keypad-btn:hover {
+      background: radial-gradient(circle at 50% 18%, #34343a 0%, #28282d 100%);
+      color: #ffffff;
+    }
+
+    .keypad-btn:active {
+      transform: scale(0.92);
+      background: #2f2f35;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.52), inset 0 2px 5px rgba(0, 0, 0, 0.32);
+    }
+
+    .keypad-btn svg {
+      width: 27px;
+      height: 27px;
+      display: block;
+      pointer-events: none;
+    }
+
+    .keypad-btn-clear {
+      color: #e81e3f;
+    }
+
+    .keypad-btn-clear:hover {
+      border-color: rgba(232, 30, 63, 0.32);
+    }
+
+    .keypad-btn-submit {
+      color: #28df60;
+    }
+
+    .keypad-btn-submit:hover {
+      border-color: rgba(53, 194, 85, 0.42);
+    }
+
+    body.is-embed .ac-keypad {
+      display: none;
+    }
+
+    /* Compact Nickname Row */
+    .nick-row {
+      width: 100%;
+      max-width: 316px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #222226;
+      border: 1px solid #313138;
+      border-radius: 12px;
+      padding: 4px 12px;
+      min-height: 44px;
+      transition: border-color 0.15s ease;
+    }
+
+    .nick-row:focus-within {
+      border-color: var(--ac-green);
+    }
+
+    .nick-row label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ac-text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+      margin: 0;
+    }
+
+    .nick-row input {
+      width: 100%;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      outline: none;
+      padding: 6px 0;
+      text-align: right;
+    }
+
+    .nick-row input::placeholder {
+      color: #6b6b74;
+    }
+
+    body.is-embed .nick-row {
+      min-height: 36px;
+      padding: 2px 10px;
+    }
+
+    body.is-embed .nick-row input {
+      font-size: 13.5px;
+    }
+
+    /* AirConsole Bright Green Pill Primary Button */
+    .ac-green-btn {
+      width: 100%;
+      max-width: 316px;
+      min-height: 48px;
+      padding: 11px 22px;
+      border-radius: 999px !important;
+      border: 0 !important;
+      background: var(--ac-green) !important;
+      color: #07140a !important;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      box-shadow: 0 8px 22px rgba(53, 194, 85, 0.3) !important;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ac-green-btn:hover:not(:disabled) {
+      background: var(--ac-green-bright) !important;
+      box-shadow: 0 10px 26px rgba(53, 194, 85, 0.42) !important;
+    }
+
+    .ac-green-btn:active:not(:disabled) {
+      transform: scale(0.98);
+      background: var(--ac-green-hover) !important;
+    }
+
+    body.is-embed #btn-connect {
+      min-height: 38px;
+      font-size: 14px;
+    }
+
+    .error-msg {
+      color: #ff7b8b;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      line-height: 1.35;
+      min-height: 0;
+      max-width: 316px;
+    }
+
+    .error-msg:empty {
+      display: none;
+    }
+
+    /* ── 3. Iconic AirConsole Paired Controller Remote (#lobby-overlay — 1:1 airconsole.com) ── */
+    #lobby-overlay {
+      padding: 0;
+      background: #1f1f1f;
+      align-items: center;
+      scroll-behavior: smooth;
+    }
+
+    /* Primary Viewport Hero: exact 2-tone AirConsole matte charcoal (#2d2d2d top / #1f1f1f bottom) */
+    .remote-hero {
+      width: 100%;
+      flex: 0 0 auto;
+      min-height: 100%;
+      background: #1f1f1f;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 0;
+    }
+
+    .remote-profile-zone {
+      width: 100%;
+      background: #2d2d2d;
+      padding: 0 18px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      flex: 0 0 auto;
+    }
+
+    .remote-top-tab {
+      width: 44px;
+      height: 44px;
+      border-radius: 0 0 22px 22px;
+      background: #202020;
+      display: grid;
+      place-items: center;
+      margin-bottom: 24px;
+      flex-shrink: 0;
+    }
+
+    .remote-emblem {
+      width: 24px;
+      height: 28px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .remote-profile-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .remote-profile-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .ctrl-avatar-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 50%;
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+    }
+
+    .ctrl-avatar-wrap:active {
+      transform: scale(0.96);
+    }
+
+    .ctrl-avatar-cam-badge {
+      position: absolute;
+      right: 4px;
+      bottom: 4px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #2b2b33;
+      border: 2.5px solid #1f1f1f;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .ctrl-avatar-circle {
+      width: 166px;
+      height: 166px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: #437505;
+      border: 5px solid #3b3b3b;
+      box-shadow: 0 5px 12px rgba(0, 0, 0, 0.44);
+      font-size: 94px;
+      font-weight: 500;
+      color: #ffffff;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      user-select: none;
+      flex-shrink: 0;
+    }
+
+    .ctrl-identity-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .avatar-edit-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 0;
+      background: #3b3b3b;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 0.14s ease, transform 0.1s ease;
+    }
+
+    .avatar-edit-btn:hover {
+      background: #4b4b4b;
+      color: #ffffff;
+      transform: scale(1.05);
+    }
+
+    .avatar-edit-btn:active {
+      background: #575757;
+      transform: scale(0.95);
+    }
+
+    .avatar-edit-btn svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+
+    .ctrl-player-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 260px;
+    }
+
+    .remote-status-caption {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #bdbdc4;
+      text-align: center;
+      line-height: 1.3;
+      max-width: 290px;
+    }
+
+    .remote-status-caption:empty {
+      display: none;
+    }
+
+    .remote-controls-zone {
+      width: 100%;
+      flex: 1 1 auto;
+      background: #1f1f1f;
+      padding: 10px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 18px;
+    }
+
+    /* 5 Circular Matte Charcoal Utility Buttons (#3b3b3b + pure #ffffff icons) */
+    .remote-utils-row {
+      width: 100%;
+      max-width: 362px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0;
+      flex-shrink: 0;
+    }
+
+    .remote-util-btn {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 0;
+      background: #3b3b3b;
+      box-shadow: none;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: transform 0.09s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .remote-util-btn:hover {
+      background: #4b4b4b;
+      color: #ffffff;
+    }
+
+    .remote-util-btn:active,
+    .remote-util-btn.pressed {
+      transform: scale(0.92);
+      background: #595959;
+      color: #ffffff;
+    }
+
+    .remote-util-btn.is-active {
+      color: #ff4d6d;
+      background: #4d2631;
+    }
+
+    .remote-util-btn.is-active .fav-heart-path {
+      fill: currentColor;
+    }
+
+    .remote-util-btn.is-grid-active {
+      background: #555555;
+      box-shadow: inset 0 0 0 2px var(--ac-green);
+      color: #ffffff;
+    }
+
+    .remote-util-btn.is-muted {
+      color: #a8a8b0;
+      background: #2f2f2f;
+    }
+
+    .remote-util-btn svg {
+      width: 26px;
+      height: 26px;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Giant Iconic AirConsole Circular 4-Way Segmented D-Pad (#3b3b3b face, #2b2b2b 3D lip, #ffffff glyphs) */
+    .remote-dpad {
+      --dpad-w: 274px;
+      position: relative;
+      width: var(--dpad-w);
+      height: calc(var(--dpad-w) * 280 / 274);
+      margin: auto 0;
+      flex-shrink: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    .remote-dpad.is-guest {
+      opacity: 0.48;
+    }
+
+    .dpad-arc-btn {
+      position: absolute;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      overflow: visible;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+      touch-action: manipulation;
+    }
+
+    .dpad-arc-btn svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .dpad-arc-btn .dpad-base {
+      fill: #2b2b2b;
+    }
+
+    .dpad-arc-btn .dpad-face {
+      fill: #3b3b3b;
+      stroke: none;
+      transition: fill 0.08s ease, transform 0.07s ease;
+    }
+
+    .dpad-arc-btn .dpad-arrow {
+      fill: #ffffff;
+      transition: transform 0.07s ease;
+    }
+
+    .dpad-arc-btn:hover:not(:disabled) .dpad-face {
+      fill: #494949;
+    }
+
+    .dpad-arc-btn:active:not(:disabled) .dpad-face,
+    .dpad-arc-btn.pressed:not(:disabled) .dpad-face {
+      fill: #575757;
+      transform: translateY(4px);
+    }
+
+    .dpad-arc-btn:active:not(:disabled) .dpad-arrow,
+    .dpad-arc-btn.pressed:not(:disabled) .dpad-arrow {
+      fill: #ffffff;
+      transform: translateY(4px);
+    }
+
+    .dpad-arc-btn:focus-visible {
+      filter: drop-shadow(0 0 6px rgba(53, 194, 85, 0.75));
+    }
+
+    .dpad-arc-btn:disabled {
+      cursor: not-allowed;
+    }
+
+    /* Exact non-overlapping bounding boxes + 45deg seams shifted +3px to preserve 6px 3D lip */
+    .dpad-up {
+      top: 0%;
+      left: 13.139%;
+      width: 73.723%;
+      height: 36.429%;
+      clip-path: polygon(0% 0%, 100% 0%, 100% 38.24%, 68.81% 100%, 31.19% 100%, 0% 38.24%);
+    }
+
+    .dpad-down {
+      top: 63.571%;
+      left: 13.139%;
+      width: 73.723%;
+      height: 36.429%;
+      clip-path: polygon(31.19% 0%, 68.81% 0%, 100% 61.76%, 100% 100%, 0% 100%, 0% 61.76%);
+    }
+
+    .dpad-left {
+      top: 12.857%;
+      left: 0%;
+      width: 37.226%;
+      height: 74.286%;
+      clip-path: polygon(0% 0%, 32.35% 0%, 100% 33.17%, 100% 66.83%, 32.35% 100%, 0% 100%);
+    }
+
+    .dpad-right {
+      top: 12.857%;
+      left: 62.774%;
+      width: 37.226%;
+      height: 74.286%;
+      clip-path: polygon(67.65% 0%, 100% 0%, 100% 100%, 67.65% 100%, 0% 66.83%, 0% 33.17%);
+    }
+
+    .dpad-center-btn {
+      position: absolute;
+      top: 48.929%;
+      left: 50%;
+      width: 37.956%;
+      height: 37.143%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      z-index: 4;
+      border: 0;
+      background: #3b3b3b;
+      box-shadow: 0 6px 0 #2b2b2b;
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      cursor: pointer;
+      outline: none;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.07s ease, background 0.08s ease, box-shadow 0.07s ease;
+    }
+
+    .dpad-center-btn:hover:not(:disabled) {
+      background: #494949;
+      color: #ffffff;
+    }
+
+    .dpad-center-btn:active:not(:disabled),
+    .dpad-center-btn.pressed:not(:disabled) {
+      transform: translate(-50%, calc(-50% + 4px));
+      background: #575757;
+      box-shadow: 0 2px 0 #2b2b2b;
+      color: #ffffff;
+    }
+
+    .dpad-center-btn:focus-visible {
+      box-shadow: 0 0 0 2.5px var(--ac-green), 0 6px 0 #2b2b2b;
+    }
+
+    .dpad-center-btn:disabled {
+      cursor: not-allowed;
+    }
+
+    .dpad-enter-icon {
+      width: 31%;
+      height: 24%;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Below-the-Fold Quick-Pick Games & Room Roster Drawer */
+    .lobby-drawer-below {
+      width: min(440px, 100%);
+      flex: 0 0 auto;
+      background: #191919;
+      border-top: 1px solid #2e2e2e;
+      padding: 18px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ctrl-lobby-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    #ctrl-lobby-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 800;
+      font-family: var(--mono);
+      letter-spacing: 0.04em;
+      color: #d8f8df;
+      background: rgba(53, 194, 85, 0.13);
+      border: 1px solid rgba(53, 194, 85, 0.34);
+      padding: 4px 12px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .role-badge {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      background: #1b1b20;
+      border: 1px solid #2e2e36;
+      color: #e4e4ea;
+      white-space: nowrap;
+    }
+
+    .role-badge.master {
+      background: rgba(250, 204, 21, 0.16);
+      border-color: rgba(250, 204, 21, 0.52);
+      color: #fde047;
+    }
+
+    .ctrl-players-wrap {
+      background: var(--ac-surface);
+      border: 1px solid var(--ac-border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    .ctrl-players-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ac-text-muted);
+      margin-bottom: 8px;
+    }
+
+    .ctrl-players-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .ctrl-player-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px 4px 5px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #1f1f24;
+      border: 1px solid #2f2f37;
+      color: #f2f2f6;
+    }
+
+    .ctrl-player-chip.master {
+      border-color: rgba(250, 204, 21, 0.5);
+      color: #fef08a;
+    }
+
+    .ctrl-player-chip.me {
+      box-shadow: inset 0 0 0 1px rgba(53, 194, 85, 0.65);
+    }
+
+    .mini-avatar {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    #ctrl-lobby-subtitle {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ac-text-sub);
+      line-height: 1.4;
+      padding: 0 2px;
+    }
+
+    /* Scrollable Category Filter Pill Strip + Count Header */
+    .ctrl-catalog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ctrl-catalog-count {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #232329;
+      border: 1px solid #35353f;
+      color: #d4d4dc;
+      font-size: 11.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .ctrl-drawer-search-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      border: 1px solid #3c3c46;
+      background: #2a2a32;
+      color: #f4f4f6;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .ctrl-drawer-search-btn:hover {
+      background: #383843;
+      border-color: var(--ac-green);
+    }
+
+    .ctrl-cat-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: nowrap;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 2px 1px 4px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .ctrl-cat-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid #34343d;
+      background: #24242a;
+      color: #d4d4dc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .cat-chip:hover {
+      background: #303038;
+      color: #ffffff;
+    }
+
+    .cat-chip.active {
+      background: var(--ac-green);
+      border-color: var(--ac-green);
+      color: #07140a;
+      box-shadow: 0 3px 12px rgba(53, 194, 85, 0.3);
+    }
+
+    .cat-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 17px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e4e4ec;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cat-chip.active .cat-count {
+      background: rgba(7, 20, 10, 0.22);
+      color: #07140a;
+    }
+
+    #ctrl-lobby-games {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      max-height: 62dvh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 2px 2px 10px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+    }
+
+    #ctrl-lobby-games::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    #ctrl-lobby-games::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 999px;
+    }
+
+    #ctrl-lobby-games::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.24);
+      border-radius: 999px;
+    }
+
+    /* Crisp 2-Column Vertical Grid Game Cards */
+    .ctrl-game-btn {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+      min-height: 132px;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 10px;
+      border-radius: 14px;
+      border: 1px solid #2b2b32;
+      background:
+        radial-gradient(circle at 86% 20%, color-mix(in srgb, var(--card-accent, #35c255) 28%, transparent), transparent 64%),
+        var(--ac-surface);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ctrl-game-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: -3;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 22% 20%, color-mix(in srgb, var(--card-accent, #35c255) 48%, transparent), transparent 62%),
+        linear-gradient(145deg, #282b36 0%, #17181f 100%);
+      color: rgba(255, 255, 255, 0.24);
+      font-size: 36px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .ctrl-game-btn.img-fallback-active .ctrl-game-fallback {
+      display: flex;
+    }
+
+    .ctrl-game-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      opacity: 0.9;
+      z-index: -2;
+      pointer-events: none;
+      transition: transform 0.3s ease, opacity 0.2s ease;
+    }
+
+    .ctrl-game-btn.master-ready:hover:not(:disabled) .ctrl-game-bg {
+      transform: scale(1.07);
+      opacity: 1;
+    }
+
+    .ctrl-game-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        rgba(10, 10, 12, 0.12) 0%,
+        rgba(12, 12, 14, 0.44) 44%,
+        rgba(14, 14, 17, 0.93) 82%,
+        rgba(14, 14, 17, 0.98) 100%
+      );
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    .ctrl-game-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .ctrl-mini-badges {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .ctrl-mini-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      backdrop-filter: blur(6px);
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(14, 14, 18, 0.78);
+      color: #e4e4ec;
+    }
+
+    .ctrl-mini-badge.badge-sb {
+      background: rgba(147, 51, 234, 0.36);
+      border-color: rgba(192, 132, 252, 0.6);
+      color: #f3e8ff;
+    }
+
+    .ctrl-mini-badge.badge-fps {
+      background: rgba(239, 68, 68, 0.36);
+      border-color: rgba(248, 113, 113, 0.6);
+      color: #fee2e2;
+    }
+
+    .ctrl-mini-badge.badge-sensor {
+      background: rgba(14, 165, 233, 0.34);
+      border-color: rgba(56, 189, 248, 0.58);
+      color: #e0f2fe;
+    }
+
+    .ctrl-game-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(10, 10, 12, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+      font-size: 10px;
+      font-weight: 700;
+      color: #f4f4f5;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ctrl-game-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .ctrl-game-name {
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.22;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.78);
+    }
+
+    .ctrl-games-empty {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 20px 12px;
+      border-radius: 12px;
+      background: #232329;
+      border: 1px dashed #3a3a45;
+      color: var(--ac-text-sub);
+      font-size: 12.5px;
+      text-align: center;
+    }
+
+    .ctrl-game-btn.master-ready {
+      border-color: rgba(53, 194, 85, 0.45);
+    }
+
+    .ctrl-game-btn.is-tv-focused {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 10px 24px rgba(0, 0, 0, 0.6);
+    }
+
+    .ctrl-game-btn.master-ready:hover:not(:disabled) {
+      border-color: var(--ac-green-bright);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(53, 194, 85, 0.35);
+    }
+
+    .ctrl-game-btn.master-ready:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .ctrl-game-btn:disabled {
+      opacity: 0.74;
+      cursor: not-allowed;
+    }
+
+    .ctrl-game-tag {
+      align-self: flex-start;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(24, 24, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--ac-text-sub);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .ctrl-game-btn.master-ready .ctrl-game-tag {
+      background: var(--ac-green);
+      border-color: transparent;
+      color: #07140a;
+      box-shadow: 0 4px 12px rgba(53, 194, 85, 0.38);
+    }
+
+    /* Compact Simulator Embed Mode for Lobby (~442x320): clean 2-column side-by-side */
+    body.is-embed #lobby-overlay.visible {
+      display: grid;
+      grid-template-columns: 168px minmax(0, 1fr);
+      align-items: stretch;
+      gap: 10px;
+      padding: 8px 10px;
+      overflow: hidden;
+      background: #181818;
+    }
+
+    body.is-embed .remote-hero {
+      width: 100%;
+      min-height: 0;
+      height: 100%;
+      padding: 0;
+      gap: 0;
+      justify-content: flex-start;
+      background: #1f1f1f;
+      border: 1px solid #333333;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    body.is-embed .remote-profile-zone {
+      padding: 7px 8px;
+      background: #2d2d2d;
+      border-bottom: 1px solid #1a1a1a;
+    }
+
+    body.is-embed .remote-top-tab,
+    body.is-embed .remote-emblem {
+      display: none;
+    }
+
+    body.is-embed .remote-profile-group {
+      flex-direction: row;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+    }
+
+    body.is-embed .remote-profile-meta {
+      align-items: flex-start;
+      gap: 1px;
+      flex: 1;
+    }
+
+    body.is-embed .ctrl-avatar-circle {
+      width: 34px;
+      height: 34px;
+      font-size: 18px;
+      border-width: 2.5px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    body.is-embed .ctrl-avatar-cam-badge {
+      width: 16px;
+      height: 16px;
+      font-size: 9px;
+      right: -2px;
+      bottom: -2px;
+      border-width: 1.5px;
+    }
+
+    body.is-embed .ctrl-identity-row {
+      justify-content: flex-start;
+      gap: 5px;
+    }
+
+    body.is-embed .avatar-edit-btn {
+      width: 18px;
+      height: 18px;
+    }
+
+    body.is-embed .avatar-edit-btn svg {
+      width: 9.5px;
+      height: 9.5px;
+    }
+
+    body.is-embed .ctrl-player-name {
+      font-size: 12.5px;
+      max-width: 86px;
+    }
+
+    body.is-embed .remote-status-caption {
+      font-size: 9.5px;
+      text-align: left;
+      max-width: 108px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    body.is-embed .remote-controls-zone {
+      padding: 6px 8px 7px;
+      gap: 6px;
+      justify-content: space-between;
+      background: #1f1f1f;
+    }
+
+    body.is-embed .remote-dpad {
+      order: 1;
+      --dpad-w: 142px;
+      margin: auto;
+    }
+
+    body.is-embed .dpad-center-btn {
+      box-shadow: 0 3.5px 0 #2b2b2b;
+    }
+
+    body.is-embed .dpad-center-btn:active:not(:disabled),
+    body.is-embed .dpad-center-btn.pressed:not(:disabled) {
+      transform: translate(-50%, calc(-50% + 2.5px));
+      box-shadow: 0 1px 0 #2b2b2b;
+    }
+
+    body.is-embed .remote-utils-row {
+      order: 2;
+      max-width: 100%;
+      padding: 0;
+      gap: 4px;
+      justify-content: space-between;
+    }
+
+    body.is-embed .remote-util-btn {
+      width: 26px;
+      height: 26px;
+      box-shadow: none;
+    }
+
+    body.is-embed .remote-util-btn svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    body.is-embed .lobby-drawer-below {
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      overflow-y: auto;
+      background: #232323;
+      border: 1px solid #333333;
+      border-radius: 14px;
+      padding: 8px 9px;
+      gap: 6px;
+    }
+
+    body.is-embed .ctrl-lobby-meta-row {
+      justify-content: flex-start;
+      gap: 5px;
+    }
+
+    body.is-embed #ctrl-lobby-title {
+      font-size: 10px;
+      padding: 2px 7px;
+    }
+
+    body.is-embed .role-badge {
+      padding: 2px 8px;
+      font-size: 10px;
+    }
+
+    body.is-embed .ctrl-players-wrap {
+      padding: 5px 8px;
+      border-radius: 10px;
+    }
+
+    body.is-embed .ctrl-players-label {
+      font-size: 9.5px;
+      margin-bottom: 4px;
+    }
+
+    body.is-embed .ctrl-players-chips {
+      gap: 5px;
+    }
+
+    body.is-embed .ctrl-player-chip {
+      padding: 2px 7px 2px 3px;
+      font-size: 10.5px;
+      gap: 4px;
+    }
+
+    body.is-embed .mini-avatar {
+      width: 16px;
+      height: 16px;
+      font-size: 9px;
+    }
+
+    body.is-embed #ctrl-lobby-subtitle {
+      font-size: 10.5px;
+      line-height: 1.3;
+    }
+
+    body.is-embed .ctrl-cat-bar {
+      gap: 4px;
+      padding: 1px 0 3px;
+    }
+
+    body.is-embed .cat-chip {
+      height: 23px;
+      padding: 0 8px;
+      font-size: 10px;
+    }
+
+    body.is-embed .cat-count {
+      min-width: 15px;
+      height: 14px;
+      font-size: 9px;
+    }
+
+    body.is-embed .ctrl-catalog-count,
+    body.is-embed .ctrl-drawer-search-btn {
+      font-size: 10px;
+      padding: 2px 7px;
+    }
+
+    body.is-embed #ctrl-lobby-games {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      max-height: none;
+      overflow-y: visible;
+      gap: 6px;
+      padding: 2px 1px 5px;
+    }
+
+    body.is-embed .ctrl-game-btn {
+      width: 100%;
+      min-height: 88px;
+      padding: 6px 7px;
+      border-radius: 11px;
+      gap: 4px;
+    }
+
+    body.is-embed .ctrl-mini-badge {
+      font-size: 8.5px;
+      padding: 1px 4px;
+    }
+
+    body.is-embed .ctrl-game-name {
+      font-size: 11px;
+    }
+
+    body.is-embed .ctrl-game-meta {
+      font-size: 9px;
+      padding: 1.5px 5px;
+    }
+
+    body.is-embed .ctrl-game-tag {
+      font-size: 9.5px;
+      padding: 2.5px 7px;
+    }
+
+    /* ── 4. AirConsole Modals (#qr-modal, #profile-modal) ── */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: max(12px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    .modal-backdrop.visible {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(336px, 100%);
+      max-height: calc(100% - 4px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: auto;
+      background: var(--ac-surface);
+      border: 1px solid #303037;
+      border-radius: 20px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      color: var(--ac-text);
+    }
+
+    body.is-embed .modal-card {
+      padding: 14px;
+      gap: 10px;
+      border-radius: 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .modal-close-btn {
+      width: 32px;
+      height: 32px;
+      min-height: 32px !important;
+      padding: 0 !important;
+      border-radius: 50% !important;
+      background: #2b2b31 !important;
+      border: 1px solid #3a3a42 !important;
+      color: #e4e4ea !important;
+      font-size: 14px;
+    }
+
+    .modal-close-btn:hover {
+      background: #393941 !important;
+      color: #ffffff !important;
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      line-height: 0;
+      margin: 0 auto;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .qr-frame svg {
+      width: 208px;
+      height: 208px;
+      display: block;
+    }
+
+    body.is-embed .qr-frame svg {
+      width: 136px;
+      height: 136px;
+    }
+
+    #ctrl-qr-code {
+      font-family: var(--mono);
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--ac-green-bright);
+    }
+
+    body.is-embed #ctrl-qr-code {
+      font-size: 19px;
+    }
+
+    .modal-field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--ac-text-muted);
+      margin-bottom: 6px;
+    }
+
+    .modal-field input {
+      width: 100%;
+      padding: 11px 14px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 1px solid #35353d;
+      background: #141416;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .modal-field input:focus {
+      border-color: var(--ac-green);
+      box-shadow: 0 0 0 3px rgba(53, 194, 85, 0.18);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .modal-actions .btn-sm {
+      border-radius: 999px;
+      min-height: 38px;
+      padding: 6px 16px;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+
+    .modal-actions .btn-cancel {
+      background: #2a2a30;
+      border: 1px solid #3a3a42;
+      color: #e4e4ea;
+    }
+
+    .modal-actions .btn-save {
+      background: var(--ac-green);
+      border-color: transparent;
+      color: #07140a;
+    }
+
+    .modal-actions .btn-save:hover {
+      background: var(--ac-green-bright);
+    }
+
+    #search-form {
+      overflow: hidden;
+    }
+
+    .search-results-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: 55dvh;
+      overflow-y: auto;
+      padding-right: 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    body.is-embed .search-results-list {
+      max-height: 46vh;
+    }
+
+    .search-modal-count {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ac-text-muted);
+      font-variant-numeric: tabular-nums;
+      margin-left: auto;
+      margin-right: 6px;
+    }
+
+    .search-result-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid #3c3c42;
+      background: #333338;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .search-result-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .search-result-thumb {
+      position: relative;
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background:
+        radial-gradient(circle at 26% 24%, color-mix(in srgb, var(--thumb-accent, #35c255) 55%, transparent), transparent 65%),
+        #22242d;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 900;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .search-result-thumb img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .search-result-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .search-result-name {
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 800;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .search-result-tags {
+      color: #a6a6b2;
+      font-size: 11px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .search-result-item:hover:not(:disabled) {
+      background: #424249;
+      border-color: var(--ac-green);
+    }
+
+    .search-result-item:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .search-result-cta {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ac-green-bright);
+      white-space: nowrap;
+    }
+
+    .search-empty {
+      font-size: 13px;
+      color: var(--ac-text-sub);
+      text-align: center;
+      padding: 12px 4px;
+    }
+
+    /* Narrow Portrait Phone Top-Bar Fit (EN + VI with #lang-toggle) */
+    @media (max-width: 460px) {
+      .ctrl-bar { padding: 0 8px; gap: 5px; font-size: 12px; }
+      .ctrl-bar-left { gap: 5px; }
+      .ctrl-bar-right { gap: 4px; }
+      .ac-emblem { width: 19px; height: 19px; }
+      #room-label { font-size: 11px; padding: 2px 6px; letter-spacing: 0.02em; }
+      .ctrl-bar .lang-btn { padding: 2px 5px; font-size: 10px; }
+      .ctrl-bar .btn-sm { min-height: 26px; padding: 3px 7px; font-size: 11px; }
+    }
+
+    /* Compact Portrait Phone Scaling (e.g., iPhone SE 375x667) */
+    @media (max-height: 700px) {
+      body:not(.is-embed) .remote-top-tab {
+        width: 38px;
+        height: 36px;
+        margin-bottom: 14px;
+      }
+      body:not(.is-embed) .remote-emblem {
+        width: 20px;
+        height: 24px;
+      }
+      body:not(.is-embed) .remote-profile-zone {
+        padding: 0 16px 18px;
+      }
+      body:not(.is-embed) .remote-profile-group {
+        gap: 11px;
+      }
+      body:not(.is-embed) .ctrl-avatar-circle {
+        width: 126px;
+        height: 126px;
+        font-size: 68px;
+      }
+      body:not(.is-embed) .remote-controls-zone {
+        padding: 8px 14px 18px;
+        gap: 12px;
+      }
+      body:not(.is-embed) .remote-util-btn {
+        width: 46px;
+        height: 46px;
+      }
+      body:not(.is-embed) .remote-dpad {
+        --dpad-w: 236px;
+      }
+    }
+
+    /* Short Landscape Phone Responsive Compaction */
+    @media (max-height: 580px) {
+      body:not(.is-embed) .ac-keypad {
+        grid-template-columns: repeat(3, 58px);
+        gap: 9px 16px;
+      }
+      body:not(.is-embed) .keypad-btn {
+        width: 58px;
+        height: 58px;
+        font-size: 22px;
+      }
+      body:not(.is-embed) .ctrl-avatar-circle {
+        width: 90px;
+        height: 90px;
+        font-size: 46px;
+      }
+      body:not(.is-embed) .remote-dpad {
+        --dpad-w: 196px;
+      }
+    }
+
+    @media (max-height: 480px) {
+      body:not(.is-embed) {
+        --ctrl-bar-h: 36px;
+      }
+      body:not(.is-embed) .ctrl-bar {
+        padding: env(safe-area-inset-top, 0px) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+        font-size: 12px;
+        gap: 6px;
+      }
+      body:not(.is-embed) .ctrl-bar .btn-sm {
+        min-height: 26px;
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      body:not(.is-embed) .ctrl-bar .lang-btn {
+        padding: 2px 6px;
+        font-size: 10px;
+      }
+      body:not(.is-embed) #room-label {
+        font-size: 11px;
+        padding: 2px 7px;
+      }
+      body:not(.is-embed) #join-overlay {
+        padding: 10px max(14px, env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px));
+      }
+      body:not(.is-embed) .join-card {
+        background: var(--ac-surface);
+        border: 1px solid var(--ac-border);
+        border-radius: 16px;
+        padding: 12px 16px;
+        gap: 9px;
+      }
+      body:not(.is-embed) .ac-keypad { display: none; }
+      body:not(.is-embed) .join-title { font-size: 16px; }
+      body:not(.is-embed) .join-subtitle { font-size: 11.5px; }
+      body:not(.is-embed) .code-box { height: 46px; }
+      body:not(.is-embed) .code-input { font-size: 22px !important; }
+      body:not(.is-embed) #btn-connect { min-height: 40px; font-size: 14px; }
+      body:not(.is-embed) .remote-hero {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      body:not(.is-embed) .remote-top-tab,
+      body:not(.is-embed) .remote-emblem { display: none; }
+      body:not(.is-embed) .remote-profile-zone {
+        width: 38%;
+        justify-content: center;
+        padding: 10px 12px 10px max(12px, env(safe-area-inset-left, 0px));
+      }
+      body:not(.is-embed) .remote-profile-group { width: auto; gap: 8px; }
+      body:not(.is-embed) .ctrl-avatar-circle { width: 72px; height: 72px; font-size: 38px; border-width: 3px; }
+      body:not(.is-embed) .ctrl-avatar-cam-badge { width: 22px; height: 22px; font-size: 11px; right: 0; bottom: 0; border-width: 2px; }
+      body:not(.is-embed) .ctrl-player-name { font-size: 17px; }
+      body:not(.is-embed) .remote-controls-zone {
+        flex: 1;
+        justify-content: space-evenly;
+        padding: 8px max(14px, env(safe-area-inset-right, 0px)) 8px 14px;
+        gap: 8px;
+      }
+      body:not(.is-embed) .remote-utils-row { max-width: 260px; }
+      body:not(.is-embed) .remote-util-btn { width: 38px; height: 38px; }
+      body:not(.is-embed) .remote-util-btn svg { width: 18px; height: 18px; }
+      body:not(.is-embed) .remote-dpad { --dpad-w: 174px; }
+      body:not(.is-embed) .qr-frame svg { width: 124px; height: 124px; }
+    }
+
+    /* Slim In-Game Landscape Chrome + 2-Column Modals */
+    @media (orientation: landscape) and (max-height: 480px) {
+      body.in-game:not(.is-embed) {
+        --ctrl-bar-h: 32px;
+      }
+      body.in-game:not(.is-embed) .ctrl-bar {
+        padding: env(safe-area-inset-top, 0px) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+        gap: 5px;
+        font-size: 11.5px;
+      }
+      body.in-game:not(.is-embed) .ctrl-bar-left { gap: 5px; }
+      body.in-game:not(.is-embed) .ctrl-bar-right { gap: 4px; }
+      body.in-game:not(.is-embed) .ac-emblem { width: 16px; height: 16px; }
+      body.in-game:not(.is-embed) .ctrl-bar .btn-sm {
+        min-height: 24px;
+        padding: 2px 7px;
+        font-size: 11px;
+      }
+      body.in-game:not(.is-embed):not(.bar-expanded) #room-label,
+      body.in-game:not(.is-embed):not(.bar-expanded) #lang-toggle,
+      body.in-game:not(.is-embed):not(.bar-expanded) #btn-ctrl-qr,
+      body.in-game:not(.is-embed):not(.bar-expanded) #btn-edit-name {
+        display: none !important;
+      }
+      body.in-game:not(.is-embed) #btn-ctrl-more {
+        display: inline-flex !important;
+      }
+      body.in-game.bar-expanded:not(.is-embed) .ctrl-bar-right {
+        overflow-x: auto;
+        scrollbar-width: none;
+        max-width: calc(100% - 28px);
+      }
+      body.in-game.bar-expanded:not(.is-embed) .ctrl-bar-right::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* 2-Column Landscape QR Modal (zero vertical clipping at 740x360 & 667x375) */
+      body:not(.is-embed) #qr-modal .modal-card {
+        width: min(450px, 100%);
+        padding: 12px 16px;
+        border-radius: 16px;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        gap: 8px 16px;
+        align-items: center;
+        text-align: left !important;
+      }
+      body:not(.is-embed) #qr-modal .modal-head {
+        grid-column: 1 / -1;
+      }
+      body:not(.is-embed) #qr-modal .modal-head h3 { font-size: 15px; }
+      body:not(.is-embed) #qr-modal .qr-frame {
+        grid-column: 1;
+        grid-row: 2 / 4;
+        padding: 7px;
+        margin: 0;
+      }
+      body:not(.is-embed) #qr-modal .qr-frame svg {
+        width: 120px;
+        height: 120px;
+      }
+      body:not(.is-embed) #qr-modal #ctrl-qr-code {
+        grid-column: 2;
+        grid-row: 2;
+        font-size: 22px;
+        align-self: end;
+      }
+      body:not(.is-embed) #qr-modal #btn-copy-ctrl-qr {
+        grid-column: 2;
+        grid-row: 3;
+        min-height: 36px;
+        padding: 7px 14px;
+        font-size: 13px;
+        align-self: start;
+      }
+
+      /* 2-Column Landscape Profile & Avatar Studio Modal */
+      body:not(.is-embed) #profile-modal .modal-card {
+        width: min(560px, 100%);
+        max-width: min(560px, 100%) !important;
+        padding: 11px 15px;
+        border-radius: 16px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        gap: 8px 14px;
+        align-items: start;
+      }
+      body:not(.is-embed) #profile-modal .modal-head {
+        grid-column: 1 / -1;
+      }
+      body:not(.is-embed) #profile-modal .modal-head h3 { font-size: 15px; }
+      body:not(.is-embed) #profile-modal .modal-field:nth-of-type(1) {
+        grid-column: 1;
+        grid-row: 2 / 4;
+      }
+      body:not(.is-embed) #profile-modal .modal-field:nth-of-type(2) {
+        grid-column: 2;
+        grid-row: 2;
+      }
+      body:not(.is-embed) #profile-modal .modal-field label {
+        font-size: 10.5px;
+        margin-bottom: 4px;
+      }
+      body:not(.is-embed) #profile-modal .modal-field input {
+        min-height: 36px;
+        padding: 7px 10px;
+        font-size: 14px;
+      }
+      body:not(.is-embed) #profile-modal .modal-actions {
+        grid-column: 2;
+        grid-row: 3;
+        align-self: end;
+        justify-content: flex-end;
+      }
+      body:not(.is-embed) #profile-modal .modal-actions .btn-sm {
+        min-height: 34px;
+        padding: 5px 14px;
+        font-size: 12.5px;
+      }
+
+      body:not(.is-embed) #search-modal .modal-card {
+        width: min(540px, 100%);
+        max-width: min(540px, 100%) !important;
+        padding: 11px 14px;
+        gap: 8px;
+        border-radius: 16px;
+      }
+      body:not(.is-embed) #search-modal .modal-field input {
+        min-height: 36px;
+        padding: 7px 11px;
+        font-size: 14px;
+      }
+    }
+
+    /* Wide Landscape Phone Lobby Drawer (3-4 col grid, no nested scroll trap; portrait keeps 2 cols!) */
+    @media (orientation: landscape) and (min-width: 600px) {
+      body:not(.is-embed) .lobby-drawer-below {
+        width: min(860px, 100%);
+        padding: 14px max(16px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+        gap: 10px;
+      }
+      body:not(.is-embed) #ctrl-lobby-games {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        max-height: none;
+        overflow-y: visible;
+        gap: 9px;
+      }
+      body:not(.is-embed) .ctrl-game-btn {
+        min-height: 104px;
+        padding: 8px 9px;
+      }
+    }
+
+    @media (orientation: landscape) and (min-width: 820px) {
+      body:not(.is-embed) #ctrl-lobby-games {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    /* Phase 1 Party Engine: Emoji Cannon Popover, Victim Sabotage Banner & Native Spectator Drawer */
+    .btn-emoji-pill {
+      background: linear-gradient(135deg, #f59e0b, #ec4899) !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+      font-weight: 900 !important;
+    }
+    .btn-chaos-pill {
+      background: linear-gradient(135deg, #9333ea, #ec4899) !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+      font-weight: 900 !important;
+    }
+    .emoji-popover {
+      position: fixed;
+      top: calc(var(--ctrl-bar-h) + env(safe-area-inset-top, 0px) + 4px);
+      right: max(10px, env(safe-area-inset-right, 0px));
+      z-index: 60;
+      display: none;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      padding: 10px;
+      width: min(310px, calc(100vw - 20px));
+      max-height: calc(100dvh - var(--ctrl-bar-h) - 16px);
+      overflow-y: auto;
+      border-radius: 16px;
+      background: rgba(26, 26, 32, 0.96);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+    .emoji-popover.visible { display: grid; }
+    .emoji-fire-btn {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      background: #2f2f38;
+      color: #ffffff;
+      padding: 7px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .emoji-fire-btn:active:not(:disabled) { transform: scale(0.92); background: #41414f; }
+    .emoji-fire-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .emoji-fire-btn .eg { font-size: 22px; line-height: 1.1; }
+    .emoji-fire-btn .el { font-size: 10px; font-weight: 800; color: #d4d4df; white-space: nowrap; }
+
+    .victim-fx-banner {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 55;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 900;
+      color: #ffffff;
+      background: rgba(18, 14, 28, 0.94);
+      border: 2px solid #c084fc;
+      box-shadow: 0 0 24px rgba(192, 132, 252, 0.6);
+      white-space: nowrap;
+      max-width: calc(100% - 20px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .victim-fx-banner.visible { display: inline-flex; }
+    .victim-fx-banner.freeze {
+      border-color: #22d3ee;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.6);
+    }
+    .ctrl-stage.victim-flipped { box-shadow: inset 0 0 0 4px #c084fc; }
+    .ctrl-stage.victim-frozen  { box-shadow: inset 0 0 0 4px #22d3ee; }
+
+    .native-chaos-modal {
+      position: fixed;
+      inset: calc(var(--ctrl-bar-h) + env(safe-area-inset-top, 0px)) 0 0 0;
+      z-index: 58;
+      display: none;
+      flex-direction: column;
+      background: #19191f;
+      padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    .native-chaos-modal.visible { display: flex; }
+    .native-chaos-head {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 4px 10px;
+      background: #14141a;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      flex-shrink: 0;
+    }
+    .native-chaos-close {
+      border: 0;
+      border-radius: 999px;
+      padding: 3px 10px;
+      background: #3b3b48;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .ctrl-party-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 6px;
+    }
+    .ctrl-party-btn {
+      flex: 1 1 92px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      background: #2b2d38;
+      color: #ffffff;
+      padding: 9px 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+    .ctrl-party-btn.gold {
+      background: linear-gradient(135deg, #facc15, #f97316);
+      color: #160c00;
+      border-color: transparent;
+    }
+    .ctrl-party-btn.purple {
+      background: linear-gradient(135deg, #9333ea, #ec4899);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    /* In-Game Pause / Menu shortcut (Master) + universal Pause overlay (all phones) */
+    .ctrl-bar .btn-pause-pill {
+      display: none;
+      min-width: 30px;
+      padding-left: 8px !important;
+      padding-right: 8px !important;
+      background: rgba(53, 194, 85, 0.16) !important;
+      border-color: rgba(53, 194, 85, 0.5) !important;
+      color: #bbf7d0 !important;
+      font-weight: 900 !important;
+    }
+    body.in-game.is-master-ctrl .ctrl-bar .btn-pause-pill { display: inline-flex; align-items: center; justify-content: center; }
+    body.in-game.host-paused .ctrl-bar .btn-pause-pill {
+      background: var(--ac-green) !important;
+      color: #07140a !important;
+    }
+
+    .ctrl-pause-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 45;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 10px max(12px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+      background: rgba(10, 10, 14, 0.82);
+      backdrop-filter: blur(5px);
+      -webkit-backdrop-filter: blur(5px);
+      overflow-y: auto;
+    }
+    .ctrl-pause-overlay.visible { display: flex; }
+    .ctrl-pause-card {
+      width: min(440px, 100%);
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: #26262c;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    .ctrl-pause-card h3 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+    .ctrl-pause-card p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ac-text-sub);
+    }
+    .ctrl-pause-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .ctrl-pause-actions.single { grid-template-columns: 1fr; }
+    .ctrl-pause-btn {
+      min-height: 50px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #3b3b44;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .ctrl-pause-btn:active { transform: scale(0.97); }
+    .ctrl-pause-btn.primary {
+      background: var(--ac-green);
+      border-color: transparent;
+      color: #07140a;
+      box-shadow: 0 8px 20px rgba(53, 194, 85, 0.3);
+    }
+    .ctrl-pause-btn.subtle {
+      min-height: 36px;
+      font-size: 12.5px;
+      font-weight: 800;
+      background: transparent;
+      color: var(--ac-text-sub);
+    }
+    @media (orientation: landscape) and (max-height: 480px) {
+      .ctrl-pause-card { padding: 11px 14px; gap: 8px; width: min(480px, 100%); }
+      .ctrl-pause-card h3 { font-size: 16px; }
+      .ctrl-pause-card p { font-size: 12px; }
+      .ctrl-pause-btn { min-height: 44px; font-size: 14px; }
+      .ctrl-pause-btn.subtle { min-height: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="ctrl-bar" id="ctrl-bar">
+    <div class="ctrl-bar-left">
+      <svg class="ac-emblem" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="acBarGrad" x1="6" y1="3" x2="30" y2="33" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#9be61c" />
+            <stop offset="100%" stop-color="#35c255" />
+          </linearGradient>
+        </defs>
+        <path d="M18 3C11.4 3 5.5 13.8 4.2 24.4C3.7 28.6 6.4 31.4 9.5 29.8L14.2 27.1C16.5 25.8 19.5 25.8 21.8 27.1L26.5 29.8C29.6 31.4 32.3 28.6 31.8 24.4C30.5 13.8 24.6 3 18 3Z" fill="url(#acBarGrad)"/>
+        <path d="M18 10.6C15.1 10.6 12.1 16.5 11.2 22.8C13.3 21.5 15.6 20.8 18 20.8C20.4 20.8 22.7 21.5 24.8 22.8C23.9 16.5 20.9 10.6 18 10.6Z" fill="#0c0c0d"/>
+      </svg>
+      <span class="dot" id="ws-dot"></span>
+      <span id="status-label">Disconnected</span>
+    </div>
+    <div class="ctrl-bar-right">
+      <span id="room-label"></span>
+      <button class="btn btn-sm btn-emoji-pill" id="btn-emoji-cannon" type="button" style="display:none;" title="Emoji Cannon">⚡</button>
+      <button class="btn btn-sm btn-chaos-pill" id="btn-native-chaos" type="button" style="display:none;" title="Chaos Sabotage">🎭</button>
+      <button class="btn btn-sm" id="btn-ctrl-end-round" type="button" style="display:none;background:linear-gradient(135deg,#facc15,#f97316);color:#160c00;font-weight:900;">🏁</button>
+      <button class="btn btn-sm btn-pause-pill" id="btn-ctrl-pause" type="button" aria-label="Pause / Menu" data-i18n-title="ctrl.pause_title" title="Pause game / Menu">⏸</button>
+      <button class="btn btn-sm" id="btn-ctrl-fs" type="button" style="display:none;" aria-label="Fullscreen" title="Fullscreen &amp; Lock Landscape">⛶</button>
+      <button class="btn btn-sm" id="btn-ctrl-more" type="button" style="display:none;" aria-label="More" title="More">⋯</button>
+      <div id="lang-toggle"></div>
+      <button class="btn btn-sm" id="btn-ctrl-qr" type="button" style="display:none;" data-i18n="ctrl.btn_qr">QR</button>
+      <button class="btn btn-sm" id="btn-edit-name" type="button" style="display:none;" data-i18n="ctrl.btn_name">Name</button>
+      <button class="btn btn-danger btn-sm" id="btn-leave" type="button" style="display:none;" data-i18n="ctrl.btn_leave">Leave</button>
+    </div>
+  </div>
+
+  <div class="emoji-popover" id="emoji-popover" role="dialog" aria-label="Emoji Cannon"></div>
+  <div class="native-chaos-modal" id="native-chaos-modal">
+    <div class="native-chaos-head">
+      <button class="native-chaos-close" id="btn-close-native-chaos" type="button" aria-label="Close">✕</button>
+    </div>
+    <div id="native-chaos-mount" style="flex:1;min-height:0;overflow:hidden;"></div>
+  </div>
+
+  <div class="orient-banner" id="orient-banner" role="status" aria-live="polite">
+    <span class="orient-banner-text" id="orient-banner-text">Rotate phone to landscape</span>
+    <div class="orient-banner-actions">
+      <button class="orient-banner-btn primary" id="btn-orient-lock" type="button">⛶ Fullscreen &amp; Rotate</button>
+      <button class="orient-banner-btn dismiss" id="btn-orient-dismiss" type="button" aria-label="Dismiss">✕</button>
+    </div>
+  </div>
+
+  <div class="ctrl-stage" id="ctrl-stage">
+    <div class="victim-fx-banner" id="victim-fx-banner"></div>
+    <div id="gauntlet-phone-overlay"></div>
+    <div class="ctrl-pause-overlay" id="ctrl-pause-overlay" role="dialog" aria-modal="true" aria-labelledby="ctrl-pause-title">
+      <div class="ctrl-pause-card">
+        <h3 id="ctrl-pause-title" data-i18n="ctrl.paused_title">⏸ Game Paused</h3>
+        <p id="ctrl-pause-hint"></p>
+        <div class="ctrl-pause-actions" id="ctrl-pause-actions">
+          <button class="ctrl-pause-btn primary" id="btn-ctrl-resume" type="button" data-i18n="ctrl.resume">▶ Resume</button>
+          <button class="ctrl-pause-btn" id="btn-ctrl-pause-lobby" type="button" data-i18n="ctrl.back_to_lobby">🏠 Room Lobby</button>
+        </div>
+      </div>
+    </div>
+    <iframe id="controller-frame" allow="autoplay; fullscreen; microphone; accelerometer; gyroscope; magnetometer" allowfullscreen></iframe>
+
+    <!-- Join Room Overlay (AirConsole 1:1 Connect Code Keypad) -->
+    <div class="overlay visible" id="join-overlay">
+      <form class="join-card" id="join-form" novalidate>
+        <div class="join-brand-head">
+          <div class="join-brand-row">
+            <svg class="join-brand-emblem" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="acJoinGrad" x1="6" y1="3" x2="30" y2="33" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#9be61c" />
+                  <stop offset="100%" stop-color="#35c255" />
+                </linearGradient>
+              </defs>
+              <path d="M18 3C11.4 3 5.5 13.8 4.2 24.4C3.7 28.6 6.4 31.4 9.5 29.8L14.2 27.1C16.5 25.8 19.5 25.8 21.8 27.1L26.5 29.8C29.6 31.4 32.3 28.6 31.8 24.4C30.5 13.8 24.6 3 18 3Z" fill="url(#acJoinGrad)"/>
+              <path d="M18 10.6C15.1 10.6 12.1 16.5 11.2 22.8C13.3 21.5 15.6 20.8 18 20.8C20.4 20.8 22.7 21.5 24.8 22.8C23.9 16.5 20.9 10.6 18 10.6Z" fill="#19191b"/>
+            </svg>
+            <h2 class="join-title" data-i18n="ctrl.join_title">Join a Room</h2>
+          </div>
+          <p class="join-subtitle" data-i18n="ctrl.join_subtitle">Enter the 6-digit room code shown on the Screen or scan the QR code to enter the room first.</p>
+        </div>
+
+        <div class="code-field">
+          <label class="field-label" for="input-code" data-i18n="ctrl.field_code">Room Code</label>
+          <div class="code-box">
+            <svg class="code-ticket-icon" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <g transform="rotate(-45 16 16)">
+                <path d="M4 10C4 8.895 4.895 8 6 8H26C27.105 8 28 8.895 28 10V13.2C26.5 13.5 25.5 14.6 25.5 16C25.5 17.4 26.5 18.5 28 18.8V22C28 23.105 27.105 24 26 24H6C4.895 24 4 23.105 4 22V18.8C5.5 18.5 6.5 17.4 6.5 16C6.5 14.6 5.5 13.5 4 13.2V10Z" fill="#35c255"/>
+                <rect x="14.7" y="10.2" width="2.6" height="2.4" rx="1" fill="#000000"/>
+                <rect x="14.7" y="14.8" width="2.6" height="2.4" rx="1" fill="#000000"/>
+                <rect x="14.7" y="19.4" width="2.6" height="2.4" rx="1" fill="#000000"/>
+              </g>
+            </svg>
+            <input id="input-code" class="code-input" type="text" inputmode="numeric" placeholder="000 000" maxlength="9" autocomplete="off" required />
+          </div>
+        </div>
+
+        <div class="ac-keypad" id="code-keypad" role="group" aria-label="Connect code keypad">
+          <button class="keypad-btn" type="button" data-key="1">1</button>
+          <button class="keypad-btn" type="button" data-key="2">2</button>
+          <button class="keypad-btn" type="button" data-key="3">3</button>
+          <button class="keypad-btn" type="button" data-key="4">4</button>
+          <button class="keypad-btn" type="button" data-key="5">5</button>
+          <button class="keypad-btn" type="button" data-key="6">6</button>
+          <button class="keypad-btn" type="button" data-key="7">7</button>
+          <button class="keypad-btn" type="button" data-key="8">8</button>
+          <button class="keypad-btn" type="button" data-key="9">9</button>
+          <button class="keypad-btn keypad-btn-clear" id="key-clear" type="button" data-key="clear" aria-label="Backspace or clear">
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <path d="M7 7L21 21M21 7L7 21" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button class="keypad-btn" type="button" data-key="0">0</button>
+          <button class="keypad-btn keypad-btn-submit" id="key-submit" type="button" data-key="submit" aria-label="Submit connect code">
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <path d="M5.5 14.5L11.5 20.5L22.5 8.5" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="nick-row">
+          <label for="input-nickname" data-i18n="ctrl.field_nickname">Nickname</label>
+          <input id="input-nickname" type="text" data-i18n-placeholder="common.player" placeholder="Player" maxlength="24" autocomplete="off" />
+        </div>
+
+        <div class="error-msg" id="join-error"></div>
+        <button class="btn btn-primary ac-green-btn" type="submit" id="btn-connect" data-i18n="ctrl.btn_connect">Join Room</button>
+      </form>
+    </div>
+
+    <!-- In-Room Lobby Overlay (AirConsole 1:1 Matte Charcoal Remote D-Pad Controller) -->
+    <div class="overlay" id="lobby-overlay">
+      <!-- Primary Viewport Hero (1:1 airconsole.com paired controller) -->
+      <section class="remote-hero" id="remote-hero" aria-label="TV Store Remote Control">
+        <div class="remote-profile-zone">
+          <div class="remote-top-tab" aria-hidden="true">
+            <svg class="remote-emblem" viewBox="0 0 36 40" fill="none" aria-hidden="true">
+              <path d="M20.2 3.2C13.8 3.6 7.4 15.8 6.8 28.8C6.6 32.1 8.5 34.1 10.6 32.4L11.4 31.7C11.7 24.1 15.5 15.3 21.3 11.4C24.7 14.3 27.1 20.4 27.9 26.8L29.1 27.7C29.4 14.6 25.1 2.9 20.2 3.2Z" fill="#a6f400"/>
+              <path d="M22.2 14.2C18.6 16.8 15.7 22.4 15.2 27.5C13.7 26.5 12.1 27.0 11.0 29.0L10.3 33.4C10.1 34.9 11.5 35.8 13.0 34.7L19.4 29.7C21.6 28.0 24.0 28.5 26.0 30.5L27.7 32.3C28.7 24.8 26.3 17.0 22.2 14.2Z" fill="#77b812"/>
+            </svg>
+          </div>
+
+          <div class="remote-profile-group">
+            <button type="button" class="ctrl-avatar-wrap" id="btn-lobby-edit-avatar" aria-label="Edit avatar and selfie">
+              <div class="ctrl-avatar-circle" id="ctrl-my-avatar">P</div>
+              <span class="ctrl-avatar-cam-badge" aria-hidden="true">📷</span>
+            </button>
+            <div class="remote-profile-meta">
+              <div class="ctrl-identity-row">
+                <button class="avatar-edit-btn" id="btn-lobby-edit-name" type="button" aria-label="Edit nickname">
+                  <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M12.4 4.6L15.4 7.6L7.3 15.7L3.8 16.2L4.3 12.7L12.4 4.6Z" fill="currentColor"/>
+                    <path d="M13.9 3.1C14.4 2.6 15.2 2.6 15.7 3.1L16.9 4.3C17.4 4.8 17.4 5.6 16.9 6.1L16.2 6.8L13.2 3.8L13.9 3.1Z" fill="currentColor"/>
+                  </svg>
+                </button>
+                <span class="ctrl-player-name" id="ctrl-my-name">Player</span>
+              </div>
+              <div class="remote-status-caption" id="remote-status-caption"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="remote-controls-zone">
+          <div class="remote-utils-row" role="toolbar" aria-label="Remote shortcuts">
+            <button class="remote-util-btn" id="btn-remote-search" type="button" aria-label="Search games">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="10.5" cy="10.5" r="6.1" stroke="currentColor" stroke-width="2.6" />
+                <path d="M15.2 15.2L20.1 20.1" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button class="remote-util-btn" id="btn-remote-qr" type="button" aria-label="Invite players via QR">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 4.2V14.8M12 14.8L8.1 10.9M12 14.8L15.9 10.9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M4.8 15.4V17.9C4.8 19.1 5.7 20 6.9 20H17.1C18.3 20 19.2 19.1 19.2 17.9V15.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button class="remote-util-btn" id="btn-remote-grid" type="button" aria-label="Show games list">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <rect x="4.5" y="4.5" width="5.8" height="5.8" rx="1.1" stroke="currentColor" stroke-width="2.4" />
+                <rect x="13.7" y="4.5" width="5.8" height="5.8" rx="1.1" stroke="currentColor" stroke-width="2.4" />
+                <rect x="4.5" y="13.7" width="5.8" height="5.8" rx="1.1" stroke="currentColor" stroke-width="2.4" />
+                <rect x="13.7" y="13.7" width="5.8" height="5.8" rx="1.1" stroke="currentColor" stroke-width="2.4" />
+              </svg>
+            </button>
+            <button class="remote-util-btn" id="btn-remote-fav" type="button" aria-label="Toggle favorite" aria-pressed="false">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path class="fav-heart-path" d="M12 20.1C12 20.1 4.4 15.0 4.4 9.6C4.4 6.8 6.6 4.7 9.2 4.7C10.7 4.7 11.6 5.5 12 6.5C12.4 5.5 13.3 4.7 14.8 4.7C17.4 4.7 19.6 6.8 19.6 9.6C19.6 15.0 12 20.1 12 20.1Z" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" />
+              </svg>
+            </button>
+            <button class="remote-util-btn" id="btn-remote-sound" type="button" aria-label="Toggle sound" aria-pressed="false">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4.2 9.4H7.9L12.7 5.5V18.5L7.9 14.6H4.2V9.4Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" />
+                <path d="M16.2 9.1L19.6 7.5M16.4 12H20.2M16.2 14.9L19.6 16.5" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" />
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="display:none;">
+                <path d="M4.2 9.4H7.9L12.7 5.5V18.5L7.9 14.6H4.2V9.4Z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" />
+                <path d="M16.2 9.2L20.4 14.8M20.4 9.2L16.2 14.8" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="remote-dpad" id="remote-dpad" role="group" aria-label="AirConsole D-Pad">
+            <button class="dpad-arc-btn dpad-up" id="dpad-up" data-dpad="up" type="button" aria-label="Navigate Up">
+              <svg viewBox="36 0 202 102" aria-hidden="true">
+                <path class="dpad-base" d="M 46.70 39.97 A 137 137 0 0 1 227.30 39.97 Q 229.54 41.98 227.42 44.10 L 180.64 90.87 Q 178.52 92.99 176.17 91.13 A 65 65 0 0 0 97.83 91.13 Q 95.48 92.99 93.36 90.87 L 46.58 44.10 Q 44.46 41.98 46.70 39.97 Z" />
+                <path class="dpad-face" d="M 46.70 33.97 A 137 137 0 0 1 227.30 33.97 Q 229.54 35.98 227.42 38.10 L 180.64 84.87 Q 178.52 86.99 176.17 85.13 A 65 65 0 0 0 97.83 85.13 Q 95.48 86.99 93.36 84.87 L 46.58 38.10 Q 44.46 35.98 46.70 33.97 Z" />
+                <polygon class="dpad-arrow" points="137,23.5 143,30.2 131,30.2" />
+              </svg>
+            </button>
+
+            <button class="dpad-arc-btn dpad-right" id="dpad-right" data-dpad="right" type="button" aria-label="Navigate Right">
+              <svg viewBox="172 36 102 208" aria-hidden="true">
+                <path class="dpad-base" d="M 240.03 52.70 A 137 137 0 0 1 240.03 233.30 Q 238.02 235.54 235.90 233.42 L 189.13 186.64 Q 187.01 184.52 188.87 182.17 A 65 65 0 0 0 188.87 103.83 Q 187.01 101.48 189.13 99.36 L 235.90 52.58 Q 238.02 50.46 240.03 52.70 Z" />
+                <path class="dpad-face" d="M 240.03 46.70 A 137 137 0 0 1 240.03 227.30 Q 238.02 229.54 235.90 227.42 L 189.13 180.64 Q 187.01 178.52 188.87 176.17 A 65 65 0 0 0 188.87 97.83 Q 187.01 95.48 189.13 93.36 L 235.90 46.58 Q 238.02 44.46 240.03 46.70 Z" />
+                <polygon class="dpad-arrow" points="250.5,137 243.8,131 243.8,143" />
+              </svg>
+            </button>
+
+            <button class="dpad-arc-btn dpad-down" id="dpad-down" data-dpad="down" type="button" aria-label="Navigate Down">
+              <svg viewBox="36 178 202 102" aria-hidden="true">
+                <path class="dpad-base" d="M 227.30 246.03 A 137 137 0 0 1 46.70 246.03 Q 44.46 244.02 46.58 241.90 L 93.36 195.13 Q 95.48 193.01 97.83 194.87 A 65 65 0 0 0 176.17 194.87 Q 178.52 193.01 180.64 195.13 L 227.42 241.90 Q 229.54 244.02 227.30 246.03 Z" />
+                <path class="dpad-face" d="M 227.30 240.03 A 137 137 0 0 1 46.70 240.03 Q 44.46 238.02 46.58 235.90 L 93.36 189.13 Q 95.48 187.01 97.83 188.87 A 65 65 0 0 0 176.17 188.87 Q 178.52 187.01 180.64 189.13 L 227.42 235.90 Q 229.54 238.02 227.30 240.03 Z" />
+                <polygon class="dpad-arrow" points="137,250.5 143,243.8 131,243.8" />
+              </svg>
+            </button>
+
+            <button class="dpad-arc-btn dpad-left" id="dpad-left" data-dpad="left" type="button" aria-label="Navigate Left">
+              <svg viewBox="0 36 102 208" aria-hidden="true">
+                <path class="dpad-base" d="M 33.97 233.30 A 137 137 0 0 1 33.97 52.70 Q 35.98 50.46 38.10 52.58 L 84.87 99.36 Q 86.99 101.48 85.13 103.83 A 65 65 0 0 0 85.13 182.17 Q 86.99 184.52 84.87 186.64 L 38.10 233.42 Q 35.98 235.54 33.97 233.30 Z" />
+                <path class="dpad-face" d="M 33.97 227.30 A 137 137 0 0 1 33.97 46.70 Q 35.98 44.46 38.10 46.58 L 84.87 93.36 Q 86.99 95.48 85.13 97.83 A 65 65 0 0 0 85.13 176.17 Q 86.99 178.52 84.87 180.64 L 38.10 227.42 Q 35.98 229.54 33.97 227.30 Z" />
+                <polygon class="dpad-arrow" points="23.5,137 30.2,131 30.2,143" />
+              </svg>
+            </button>
+
+            <button class="dpad-center-btn" id="dpad-select" data-dpad="select" type="button" aria-label="Select">
+              <svg class="dpad-enter-icon" viewBox="0 0 32 24" fill="none" aria-hidden="true">
+                <path d="M 2 3 H 22 V 9.8 H 14.4 V 6.2 L 8.0 11.4 L 14.4 16.6 V 13.0 H 22 V 21 H 2 Z" fill="currentColor" />
+                <path d="M 26.2 3 H 29.4 V 15.2 H 22 V 12.6 H 26.2 Z" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Below-the-Fold Quick-Pick Games & Room Roster Drawer -->
+      <section class="lobby-drawer-below" id="lobby-drawer-below" aria-label="Room roster and quick-pick games">
+        <div class="ctrl-lobby-meta-row">
+          <h2 id="ctrl-lobby-title">In Room</h2>
+          <span class="role-badge" id="ctrl-role-badge">Player</span>
+        </div>
+        <div class="ctrl-players-wrap">
+          <div class="ctrl-players-label" id="ctrl-players-label">Players in room (0)</div>
+          <div class="ctrl-players-chips" id="ctrl-lobby-players"></div>
+        </div>
+        <p id="ctrl-lobby-subtitle"></p>
+        <div class="ctrl-party-bar" id="ctrl-party-bar" style="display:none;">
+          <button type="button" class="ctrl-party-btn gold" id="btn-ctrl-gauntlet">🏆 Đại Hội</button>
+          <button type="button" class="ctrl-party-btn" id="btn-ctrl-vote">🗳️ Bầu Chọn</button>
+          <button type="button" class="ctrl-party-btn purple" id="btn-ctrl-wheel">🎡 Vòng Quay</button>
+        </div>
+        <div class="error-msg" id="ctrl-lobby-error"></div>
+        <div class="ctrl-catalog-head">
+          <span class="ctrl-catalog-count" id="ctrl-catalog-count">0 / 0</span>
+          <button type="button" class="ctrl-drawer-search-btn" id="btn-drawer-search" aria-label="Search games">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span id="btn-drawer-search-label">Search</span>
+          </button>
+        </div>
+        <div class="ctrl-cat-bar" id="ctrl-cat-bar" role="tablist" aria-label="Game categories"></div>
+        <div id="ctrl-lobby-games"></div>
+      </section>
+    </div>
+
+    <!-- Invite QR Modal -->
+    <div class="modal-backdrop" id="qr-modal">
+      <div class="modal-card" style="text-align:center;">
+        <div class="modal-head">
+          <h3 data-i18n="ctrl.qr_modal_title">Invite via QR Code</h3>
+          <button class="btn btn-sm modal-close-btn" type="button" id="btn-close-ctrl-qr" aria-label="Close">✕</button>
+        </div>
+        <div class="qr-frame" id="ctrl-qr-box"></div>
+        <div id="ctrl-qr-code">--- ---</div>
+        <button class="btn btn-primary ac-green-btn" type="button" id="btn-copy-ctrl-qr" data-i18n="ctrl.qr_copy_link">Copy Room Link</button>
+      </div>
+    </div>
+
+    <!-- Profile & Avatar Studio Modal -->
+    <div class="modal-backdrop" id="profile-modal">
+      <form class="modal-card" id="profile-form" style="max-width:348px;">
+        <div class="modal-head">
+          <h3 data-i18n="ctrl.edit_nick_title">Edit Profile & Avatar</h3>
+        </div>
+        <div class="modal-field">
+          <div id="profile-avatar-mount"></div>
+        </div>
+        <div class="modal-field">
+          <label for="modal-nickname" data-i18n="ctrl.field_nickname">Nickname</label>
+          <input id="modal-nickname" type="text" maxlength="24" required />
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-sm btn-cancel" type="button" id="btn-cancel-profile" data-i18n="common.cancel">Cancel</button>
+          <button class="btn btn-primary btn-sm btn-save" type="submit" data-i18n="common.save">Save</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Search Games Modal -->
+    <div class="modal-backdrop" id="search-modal">
+      <form class="modal-card" id="search-form" style="max-width:460px;max-height:calc(100% - 8px);">
+        <div class="modal-head">
+          <h3 id="search-modal-title">Search Games</h3>
+          <span class="search-modal-count" id="search-results-count">0 / 0</span>
+          <button class="btn btn-sm modal-close-btn" type="button" id="btn-close-search" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-field">
+          <input id="input-remote-search" type="search" data-i18n-placeholder="ctrl.search_placeholder" placeholder="Search name, ID or tag (FPS, Board, 2P)…" maxlength="64" autocomplete="off" />
+        </div>
+        <div class="search-results-list" id="search-results"></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const i18n = window.AC_I18N;
+    const params = new URLSearchParams(window.location.search);
+    const isEmbed = params.get("embed") === "1";
+    if (isEmbed) document.body.classList.add("is-embed");
+    const paramCode = params.get("code") || "";
+    const paramName = params.get("name") || "";
+    const paramUid = params.get("uid") || "";
+    const autoJoinParam = params.get("autojoin");
+
+    const ctrlBar = document.getElementById("ctrl-bar");
+    const ctrlStage = document.getElementById("ctrl-stage");
+    const wsDot = document.getElementById("ws-dot");
+    const statusLabel = document.getElementById("status-label");
+    const roomLabel = document.getElementById("room-label");
+    const btnCtrlQr = document.getElementById("btn-ctrl-qr");
+    const btnEditName = document.getElementById("btn-edit-name");
+    const btnCtrlFs = document.getElementById("btn-ctrl-fs");
+    const btnCtrlMore = document.getElementById("btn-ctrl-more");
+    const btnLobbyEditName = document.getElementById("btn-lobby-edit-name");
+    const btnLobbyEditAvatar = document.getElementById("btn-lobby-edit-avatar");
+    const profileAvatarMount = document.getElementById("profile-avatar-mount");
+    const btnLeave = document.getElementById("btn-leave");
+    const qrModal = document.getElementById("qr-modal");
+    const ctrlQrBox = document.getElementById("ctrl-qr-box");
+    const ctrlQrCode = document.getElementById("ctrl-qr-code");
+    const btnCloseCtrlQr = document.getElementById("btn-close-ctrl-qr");
+    const btnCopyCtrlQr = document.getElementById("btn-copy-ctrl-qr");
+    const orientBanner = document.getElementById("orient-banner");
+    const orientBannerText = document.getElementById("orient-banner-text");
+    const btnOrientLock = document.getElementById("btn-orient-lock");
+    const btnOrientDismiss = document.getElementById("btn-orient-dismiss");
+    const ctrlFrame = document.getElementById("controller-frame");
+    const joinOverlay = document.getElementById("join-overlay");
+    const joinForm = document.getElementById("join-form");
+    const inputCode = document.getElementById("input-code");
+    const inputNickname = document.getElementById("input-nickname");
+    const joinError = document.getElementById("join-error");
+    const codeKeypad = document.getElementById("code-keypad");
+    const keyClear = document.getElementById("key-clear");
+    const lobbyOverlay = document.getElementById("lobby-overlay");
+    const remoteHero = document.getElementById("remote-hero");
+    const remoteDpad = document.getElementById("remote-dpad");
+    const remoteStatusCaption = document.getElementById("remote-status-caption");
+    const lobbyDrawerBelow = document.getElementById("lobby-drawer-below");
+    const btnRemoteSearch = document.getElementById("btn-remote-search");
+    const btnRemoteQr = document.getElementById("btn-remote-qr");
+    const btnRemoteGrid = document.getElementById("btn-remote-grid");
+    const btnRemoteFav = document.getElementById("btn-remote-fav");
+    const btnRemoteSound = document.getElementById("btn-remote-sound");
+    const dpadButtons = Array.from(document.querySelectorAll("[data-dpad]"));
+    const ctrlMyAvatar = document.getElementById("ctrl-my-avatar");
+    const ctrlMyName = document.getElementById("ctrl-my-name");
+    const ctrlLobbyTitle = document.getElementById("ctrl-lobby-title");
+    const ctrlRoleBadge = document.getElementById("ctrl-role-badge");
+    const ctrlPlayersLabel = document.getElementById("ctrl-players-label");
+    const ctrlLobbyPlayers = document.getElementById("ctrl-lobby-players");
+    const ctrlLobbySubtitle = document.getElementById("ctrl-lobby-subtitle");
+    const ctrlLobbyError = document.getElementById("ctrl-lobby-error");
+    const ctrlCatalogCount = document.getElementById("ctrl-catalog-count");
+    const btnDrawerSearch = document.getElementById("btn-drawer-search");
+    const btnDrawerSearchLabel = document.getElementById("btn-drawer-search-label");
+    const ctrlCatBar = document.getElementById("ctrl-cat-bar");
+    const ctrlLobbyGames = document.getElementById("ctrl-lobby-games");
+    const profileModal = document.getElementById("profile-modal");
+    const profileForm = document.getElementById("profile-form");
+    const modalNickname = document.getElementById("modal-nickname");
+    const btnCancelProfile = document.getElementById("btn-cancel-profile");
+    const searchModal = document.getElementById("search-modal");
+    const searchForm = document.getElementById("search-form");
+    const searchModalTitle = document.getElementById("search-modal-title");
+    const searchResultsCount = document.getElementById("search-results-count");
+    const inputRemoteSearch = document.getElementById("input-remote-search");
+    const searchResults = document.getElementById("search-results");
+    const btnCloseSearch = document.getElementById("btn-close-search");
+
+    const AVATAR_PALETTE = [
+      "#437505",
+      "#0084ff",
+      "#e65100",
+      "#d81b60",
+      "#7c3aed",
+      "#0d9488",
+      "#ca8a04",
+      "#dc2626",
+    ];
+
+    let ws = null;
+    let heartbeatTimer = null;
+    let reloadFallbackTimer = null;
+    let deviceId = null;
+    let activeNickname = "";
+    let activeAvatar = window.ACAvatarStudio ? window.ACAvatarStudio.loadSavedAvatar() : null;
+    let avatarPickerInst = null;
+    let statusKey = "ctrl.disconnected";
+    let errorState = null; // { key, vars, raw }
+    let lobbyErrorState = null;
+    let roomCode = null;
+    let rawRoomCode = null;
+    let currentGame = null;
+    let currentHash = "";
+    let availableGames = [];
+    let devices = [];
+    let requestedOrientation = null;
+    let orientBannerDismissed = false;
+    let lastViewportIsLandscape = window.innerWidth >= window.innerHeight;
+    let serverTimeOffset = 0;
+    let motionTimer = null;
+    let latestMotion = { x: 0, y: 0, z: 0, alpha: 0, beta: 0, gamma: 0 };
+    let lobbyState = null;
+    let remoteSoundMuted = false;
+    let remoteFavActive = false;
+    let ctrlCategory = "all";
+    let hostPaused = false; // host-level AirConsole pause (TV Pause button / Esc / Master phone ⏸)
+
+    function getAvatarColor(id) {
+      const idx = Math.max(0, (Number(id) || 1) - 1) % AVATAR_PALETTE.length;
+      return AVATAR_PALETTE[idx];
+    }
+
+    function getAvatarInitial(name, fallbackId) {
+      const trimmed = String(name || "").trim();
+      if (trimmed) return Array.from(trimmed)[0].toUpperCase();
+      return fallbackId ? String(fallbackId) : "P";
+    }
+
+    function formatDisplayCode(val) {
+      const digits = String(val || "").replace(/\D+/g, "").slice(0, 6);
+      return digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits;
+    }
+
+    function getOrCreateUid() {
+      if (paramUid) return paramUid;
+      const key = "cf_airconsole_ctrl_uid_" + (paramName || "default");
+      let uid = sessionStorage.getItem(key);
+      if (!uid) {
+        uid = "ctrl-" + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem(key, uid);
+      }
+      return uid;
+    }
+
+    function normalizeDeviceForFrame(dev) {
+      if (!dev) return undefined;
+      const copy = { ...dev };
+      if (typeof copy.location === "string" && copy.location.startsWith("/")) {
+        copy.location = window.location.origin + copy.location;
+      }
+      return copy;
+    }
+
+    function normalizeDevicesArray(arr) {
+      if (!Array.isArray(arr)) return [];
+      return arr.map((d) => (d ? normalizeDeviceForFrame(d) : undefined));
+    }
+
+    function postToGame(payload) {
+      if (ctrlFrame && ctrlFrame.contentWindow) {
+        ctrlFrame.contentWindow.postMessage(payload, "*");
+      }
+    }
+
+    function notifyParent(hostEvent, extra = {}) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ hostEvent, ...extra }, "*");
+      }
+    }
+
+    function renderStatusAndErrors() {
+      if (deviceId !== null) {
+        statusLabel.textContent = `${activeNickname || i18n.t("common.player")} (#${deviceId})`;
+      } else {
+        statusLabel.textContent = i18n.t(statusKey);
+      }
+      if (!errorState) {
+        joinError.textContent = "";
+      } else if (errorState.key) {
+        joinError.textContent = i18n.t(errorState.key, errorState.vars);
+      } else {
+        joinError.textContent = errorState.raw || "";
+      }
+    }
+
+    function updateOrientationBanner() {
+      const isLandscape = window.innerWidth >= window.innerHeight;
+      if (isLandscape !== lastViewportIsLandscape) {
+        lastViewportIsLandscape = isLandscape;
+        orientBannerDismissed = false;
+      }
+      document.body.classList.toggle("is-landscape", isLandscape);
+      if (btnCtrlFs) btnCtrlFs.title = i18n.t("ctrl.fullscreen_title");
+      if (btnCtrlMore) btnCtrlMore.title = i18n.t("ctrl.more_menu");
+      if (!requestedOrientation || isEmbed) {
+        orientBanner.classList.remove("visible");
+        return;
+      }
+      const mismatch =
+        (requestedOrientation === "landscape" && !isLandscape) ||
+        (requestedOrientation === "portrait" && isLandscape);
+      if (!mismatch) {
+        orientBannerDismissed = false;
+      }
+      if (orientBannerText) {
+        orientBannerText.textContent =
+          requestedOrientation === "portrait"
+            ? i18n.t("ctrl.orient_portrait")
+            : i18n.t("ctrl.orient_landscape");
+      }
+      if (btnOrientLock) {
+        btnOrientLock.textContent =
+          requestedOrientation === "portrait"
+            ? i18n.t("ctrl.orient_lock_portrait")
+            : i18n.t("ctrl.orient_lock_landscape");
+      }
+      if (btnOrientDismiss) {
+        btnOrientDismiss.setAttribute("aria-label", i18n.t("ctrl.orient_dismiss"));
+        btnOrientDismiss.title = i18n.t("ctrl.orient_dismiss");
+      }
+      orientBanner.classList.toggle("visible", mismatch && !orientBannerDismissed);
+    }
+
+    async function requestFullscreenAndLock(targetOrient) {
+      const root = document.documentElement;
+      try {
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          if (root.requestFullscreen) {
+            await root.requestFullscreen({ navigationUI: "hide" }).catch(() => root.requestFullscreen());
+          } else if (root.webkitRequestFullscreen) {
+            root.webkitRequestFullscreen();
+          }
+        }
+      } catch {}
+      const orient = targetOrient || requestedOrientation || "landscape";
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === "function") {
+          await screen.orientation.lock(orient);
+        }
+      } catch {}
+      setTimeout(updateOrientationBanner, 120);
+    }
+
+    async function toggleControllerFullscreen() {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (isFs) {
+        try {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        } catch {}
+        try {
+          if (screen.orientation && typeof screen.orientation.unlock === "function") {
+            screen.orientation.unlock();
+          }
+        } catch {}
+        setTimeout(updateOrientationBanner, 120);
+      } else {
+        await requestFullscreenAndLock(requestedOrientation || "landscape");
+      }
+    }
+
+    if (btnOrientLock) {
+      btnOrientLock.addEventListener("click", () => {
+        triggerRemoteTapHaptic();
+        requestFullscreenAndLock(requestedOrientation || "landscape");
+      });
+    }
+    if (btnOrientDismiss) {
+      btnOrientDismiss.addEventListener("click", () => {
+        orientBannerDismissed = true;
+        updateOrientationBanner();
+      });
+    }
+    if (btnCtrlFs) {
+      btnCtrlFs.addEventListener("click", () => {
+        triggerRemoteTapHaptic();
+        toggleControllerFullscreen();
+      });
+    }
+    if (btnCtrlMore) {
+      btnCtrlMore.addEventListener("click", () => {
+        triggerRemoteTapHaptic();
+        document.body.classList.toggle("bar-expanded");
+      });
+    }
+
+    window.addEventListener("resize", updateOrientationBanner);
+    window.addEventListener("orientationchange", () => {
+      updateOrientationBanner();
+      setTimeout(updateOrientationBanner, 150);
+    });
+    if (screen.orientation && typeof screen.orientation.addEventListener === "function") {
+      screen.orientation.addEventListener("change", updateOrientationBanner);
+    }
+    if (window.visualViewport && typeof window.visualViewport.addEventListener === "function") {
+      window.visualViewport.addEventListener("resize", updateOrientationBanner);
+    }
+
+    function triggerVibrate(options) {
+      let duration = 40;
+      if (typeof options === "number") {
+        duration = Math.max(10, Math.min(1000, options));
+        if (navigator.vibrate) {
+          try { navigator.vibrate(duration); } catch {}
+        }
+      } else if (options && options.type === "composition" && Array.isArray(options.value)) {
+        const pattern = [];
+        for (const item of options.value) {
+          pattern.push(Math.max(0, Number(item.delay || 0)));
+          pattern.push(Math.max(15, Math.round((Number(item.scale) || 0.5) * 60)));
+        }
+        if (navigator.vibrate && pattern.length) {
+          try { navigator.vibrate(pattern); } catch {}
+        }
+      }
+      ctrlBar.classList.remove("vibrate-pulse");
+      ctrlStage.classList.remove("vibrate-flash");
+      void ctrlBar.offsetWidth;
+      ctrlBar.classList.add("vibrate-pulse");
+      ctrlStage.classList.add("vibrate-flash");
+      notifyParent("controller_vibrate", { deviceId, options });
+    }
+
+    function setupDeviceMotion(intervalMs) {
+      if (motionTimer) {
+        clearInterval(motionTimer);
+        motionTimer = null;
+      }
+      const ms = Number(intervalMs);
+      if (!ms || ms < 10) return;
+
+      window.addEventListener("devicemotion", (e) => {
+        const acc = e.accelerationIncludingGravity || e.acceleration;
+        if (acc) {
+          latestMotion.x = acc.x || 0;
+          latestMotion.y = acc.y || 0;
+          latestMotion.z = acc.z || 0;
+        }
+      });
+      window.addEventListener("deviceorientation", (e) => {
+        latestMotion.alpha = e.alpha || 0;
+        latestMotion.beta = e.beta || 0;
+        latestMotion.gamma = e.gamma || 0;
+      });
+
+      motionTimer = setInterval(() => {
+        postToGame({ action: "device_motion", data: { ...latestMotion } });
+      }, ms);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function computeMasterControllerId() {
+      let firstCtrl = undefined;
+      for (let i = 1; i < devices.length; i++) {
+        if (!devices[i]) continue;
+        if (devices[i].premium) return i;
+        if (firstCtrl === undefined) firstCtrl = i;
+      }
+      return firstCtrl;
+    }
+
+    function getConnectedPlayers() {
+      const list = [];
+      for (let i = 1; i < devices.length; i++) {
+        if (devices[i]) list.push({ id: i, dev: devices[i] });
+      }
+      return list;
+    }
+
+    function isMasterController() {
+      const masterId = computeMasterControllerId();
+      return deviceId !== null && deviceId === masterId;
+    }
+
+    function triggerRemoteTapHaptic() {
+      if (!remoteSoundMuted && navigator.vibrate) {
+        try { navigator.vibrate(18); } catch {}
+      }
+    }
+
+    function sendLobbyNav(action, query) {
+      if (!isMasterController()) return false;
+      if (!ws || ws.readyState !== WebSocket.OPEN || currentGame) return false;
+      triggerRemoteTapHaptic();
+      const payload = { type: "lobby_nav", action };
+      if (typeof query === "string") payload.query = query.slice(0, 64);
+      ws.send(JSON.stringify(payload));
+      return true;
+    }
+
+    function syncRemoteSoundUI() {
+      if (!btnRemoteSound) return;
+      btnRemoteSound.classList.toggle("is-muted", remoteSoundMuted);
+      btnRemoteSound.setAttribute("aria-pressed", remoteSoundMuted ? "true" : "false");
+      const onSvg = btnRemoteSound.querySelector(".icon-sound-on");
+      const offSvg = btnRemoteSound.querySelector(".icon-sound-off");
+      if (onSvg) onSvg.style.display = remoteSoundMuted ? "none" : "block";
+      if (offSvg) offSvg.style.display = remoteSoundMuted ? "block" : "none";
+    }
+
+    function syncRemoteFavUI() {
+      if (!btnRemoteFav) return;
+      btnRemoteFav.classList.toggle("is-active", remoteFavActive);
+      btnRemoteFav.setAttribute("aria-pressed", remoteFavActive ? "true" : "false");
+    }
+
+    function syncRemoteFocusState() {
+      const focusedId = lobbyState && lobbyState.focusedGameId ? String(lobbyState.focusedGameId) : "";
+      const isBrowse = Boolean(lobbyState && lobbyState.view === "browse");
+      if (remoteHero) {
+        if (focusedId) remoteHero.dataset.focusedGame = focusedId;
+        else delete remoteHero.dataset.focusedGame;
+      }
+      if (btnRemoteGrid) {
+        btnRemoteGrid.classList.toggle("is-grid-active", isBrowse);
+        btnRemoteGrid.setAttribute("aria-pressed", isBrowse ? "true" : "false");
+      }
+      ctrlLobbyGames.querySelectorAll(".ctrl-game-btn").forEach((btn) => {
+        btn.classList.toggle("is-tv-focused", Boolean(focusedId) && btn.dataset.gameId === focusedId);
+      });
+    }
+
+    function renderCtrlLobby() {
+      const connected = getConnectedPlayers();
+      const count = connected.length;
+      const masterId = computeMasterControllerId();
+      const isMaster = deviceId !== null && deviceId === masterId;
+      const masterDev = masterId !== undefined ? devices[masterId] : null;
+      const masterName =
+        (masterDev && masterDev.nickname) ||
+        (masterId !== undefined ? `${i18n.t("common.player")} #${masterId}` : "Master");
+
+      const myName = activeNickname || (devices[deviceId] && devices[deviceId].nickname) || i18n.t("common.player");
+      const myAvatar = (devices[deviceId] && devices[deviceId].avatar !== undefined) ? devices[deviceId].avatar : activeAvatar;
+      if (window.ACAvatarStudio) {
+        window.ACAvatarStudio.renderAvatar(ctrlMyAvatar, {
+          avatar: myAvatar || null,
+          nickname: myName,
+          color: getAvatarColor(deviceId || 1),
+          stickerFontSize: "1.05em",
+        });
+      } else {
+        ctrlMyAvatar.textContent = getAvatarInitial(myName, deviceId);
+        ctrlMyAvatar.style.background = getAvatarColor(deviceId || 1);
+      }
+      ctrlMyName.textContent = myName;
+
+      if (remoteDpad) {
+        remoteDpad.classList.toggle("is-guest", !isMaster);
+      }
+      for (const btn of dpadButtons) {
+        btn.disabled = !isMaster;
+      }
+      if (remoteStatusCaption) {
+        if (!isMaster && deviceId !== null) {
+          remoteStatusCaption.textContent = i18n.t("ctrl.lobby_guest_subtitle", { name: masterName });
+        } else {
+          remoteStatusCaption.textContent = "";
+        }
+      }
+      syncRemoteSoundUI();
+      syncRemoteFavUI();
+
+      ctrlLobbyTitle.textContent = i18n.t("ctrl.lobby_title", { code: roomCode || "--- ---" });
+      ctrlRoleBadge.className = "role-badge" + (isMaster ? " master" : "");
+      ctrlRoleBadge.textContent = isMaster
+        ? i18n.t("ctrl.role_master")
+        : i18n.t("ctrl.role_player", { id: deviceId || "-" });
+
+      ctrlPlayersLabel.textContent = i18n.t("ctrl.lobby_players_label", { count });
+      ctrlLobbyPlayers.innerHTML = "";
+      for (const { id, dev } of connected) {
+        const chip = document.createElement("span");
+        chip.className =
+          "ctrl-player-chip" +
+          (id === masterId ? " master" : "") +
+          (id === deviceId ? " me" : "");
+        const nick = dev.nickname || `${i18n.t("common.player")} ${id}`;
+
+        const mini = document.createElement("span");
+        mini.className = "mini-avatar";
+        if (window.ACAvatarStudio) {
+          window.ACAvatarStudio.renderAvatar(mini, {
+            avatar: dev.avatar || null,
+            nickname: nick,
+            color: getAvatarColor(id),
+            stickerFontSize: "13px",
+          });
+        } else {
+          mini.style.background = getAvatarColor(id);
+          mini.textContent = getAvatarInitial(nick, id);
+        }
+
+        const text = document.createElement("span");
+        text.textContent = `${id === masterId ? "★ " : ""}${nick} (#${id})`;
+
+        chip.appendChild(mini);
+        chip.appendChild(text);
+        ctrlLobbyPlayers.appendChild(chip);
+      }
+
+      ctrlLobbySubtitle.textContent = isMaster
+        ? i18n.t("ctrl.lobby_master_subtitle")
+        : i18n.t("ctrl.lobby_guest_subtitle", { name: masterName });
+
+      if (typeof syncCtrlPartyLobbyBar === "function") syncCtrlPartyLobbyBar(isMaster);
+
+      if (!lobbyErrorState) {
+        ctrlLobbyError.textContent = "";
+      } else if (lobbyErrorState.key) {
+        ctrlLobbyError.textContent = i18n.t(lobbyErrorState.key, lobbyErrorState.vars);
+      } else {
+        ctrlLobbyError.textContent = lobbyErrorState.raw || "";
+      }
+
+      renderCtrlCategoryBar();
+      renderCtrlGamesGrid(count, isMaster);
+    }
+
+    function renderCtrlCategoryBar() {
+      const isVi = i18n.getLang() === "vi";
+      if (btnDrawerSearchLabel) {
+        btnDrawerSearchLabel.textContent = isVi ? "Tìm kiếm" : "Search";
+      }
+      if (!ctrlCatBar) return;
+      const counts = i18n.getCategoryCounts(availableGames);
+      ctrlCatBar.innerHTML = "";
+      for (const cat of i18n.CATEGORIES) {
+        const isActive = ctrlCategory === cat.id;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-chip" + (isActive ? " active" : "");
+        btn.dataset.category = cat.id;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+        btn.innerHTML = `<span>${escapeHtml(i18n.t(cat.key))}</span><span class="cat-count">${counts[cat.id] || 0}</span>`;
+        btn.addEventListener("click", () => {
+          if (ctrlCategory === cat.id) return;
+          ctrlCategory = cat.id;
+          triggerRemoteTapHaptic();
+          renderCtrlCategoryBar();
+          renderCtrlGamesGrid(getConnectedPlayers().length, isMasterController());
+        });
+        ctrlCatBar.appendChild(btn);
+      }
+    }
+
+    function renderCtrlGamesGrid(count, isMaster) {
+      const filtered = availableGames.filter((g) => i18n.matchesCategory(g, ctrlCategory));
+      if (ctrlCatalogCount) {
+        ctrlCatalogCount.textContent = `${filtered.length} / ${availableGames.length}`;
+      }
+
+      ctrlLobbyGames.innerHTML = "";
+      if (!filtered.length && availableGames.length > 0) {
+        const empty = document.createElement("div");
+        empty.className = "ctrl-games-empty";
+        empty.innerHTML = `<div>${escapeHtml(i18n.t("catalog.no_matches"))}</div><button type="button" class="ctrl-drawer-search-btn" id="btn-ctrl-reset-cat">${escapeHtml(i18n.t("catalog.reset_filters"))}</button>`;
+        const resetBtn = empty.querySelector("#btn-ctrl-reset-cat");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            ctrlCategory = "all";
+            renderCtrlCategoryBar();
+            renderCtrlGamesGrid(getConnectedPlayers().length, isMasterController());
+          });
+        }
+        ctrlLobbyGames.appendChild(empty);
+        syncRemoteFocusState();
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      filtered.forEach((g, idx) => {
+        const loc = i18n.localizeGame(g);
+        const minPlayers = Math.max(1, Number(g.minPlayers) || 1);
+        const maxPlayers = Math.max(minPlayers, Number(g.maxPlayers) || minPlayers);
+        const meetsMin = count >= minPlayers;
+        const canLaunch = isMaster && meetsMin;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ctrl-game-btn" + (canLaunch ? " master-ready" : "");
+        btn.dataset.gameId = g.id;
+        btn.disabled = !canLaunch;
+        btn.style.setProperty("--card-accent", g.accent || "#35c255");
+
+        const fallback = document.createElement("div");
+        fallback.className = "ctrl-game-fallback";
+        fallback.setAttribute("aria-hidden", "true");
+        fallback.textContent = i18n.getGameMonogram(loc.name || g.id);
+        btn.appendChild(fallback);
+
+        const bgUrl = g.backgroundUrl || g.iconUrl || "";
+        if (bgUrl) {
+          const img = document.createElement("img");
+          img.className = "ctrl-game-bg";
+          img.src = bgUrl;
+          img.alt = "";
+          img.loading = idx < 8 ? "eager" : "lazy";
+          img.decoding = "async";
+          img.addEventListener("error", () => {
+            img.style.display = "none";
+            btn.classList.add("img-fallback-active");
+          });
+          btn.appendChild(img);
+        } else {
+          btn.classList.add("img-fallback-active");
+        }
+
+        const scrim = document.createElement("div");
+        scrim.className = "ctrl-game-scrim";
+        btn.appendChild(scrim);
+
+        let tagText;
+        if (!isMaster) {
+          tagText = "🔒 " + i18n.t("ctrl.wait_master_badge");
+        } else if (!meetsMin) {
+          tagText = "🔒 " + i18n.t("ctrl.need_players_badge", { min: minPlayers });
+        } else {
+          tagText = "▶ " + i18n.t("ctrl.play_cta");
+        }
+
+        // Top row: compact feature mini badges (Split-Brain / FPS / Motion Sensor) + player count
+        const topRow = document.createElement("div");
+        topRow.className = "ctrl-game-top";
+        const miniBadges = document.createElement("div");
+        miniBadges.className = "ctrl-mini-badges";
+        const isFps = String(g.controllerTemplate || "").toLowerCase() === "fps" ||
+          (Array.isArray(g.tags) && g.tags.some((t) => String(t).toLowerCase() === "fps"));
+        if (isFps) {
+          const b = document.createElement("span");
+          b.className = "ctrl-mini-badge badge-fps";
+          b.textContent = "🎯 " + i18n.t("ctrl.badge_fps");
+          miniBadges.appendChild(b);
+        }
+        if (i18n.hasSplitBrain(g)) {
+          const b = document.createElement("span");
+          b.className = "ctrl-mini-badge badge-sb";
+          b.textContent = "🧠 " + i18n.t("ctrl.badge_split_brain");
+          miniBadges.appendChild(b);
+        }
+        if (miniBadges.childNodes.length < 2 && i18n.hasSensors(g)) {
+          const b = document.createElement("span");
+          b.className = "ctrl-mini-badge badge-sensor";
+          b.textContent = "📱 " + i18n.t("ctrl.badge_sensor");
+          miniBadges.appendChild(b);
+        }
+        topRow.appendChild(miniBadges);
+
+        const meta = document.createElement("span");
+        meta.className = "ctrl-game-meta";
+        meta.textContent = minPlayers === maxPlayers ? `${minPlayers}P` : `${minPlayers}-${maxPlayers}P`;
+        topRow.appendChild(meta);
+        btn.appendChild(topRow);
+
+        const bottomRow = document.createElement("div");
+        bottomRow.className = "ctrl-game-bottom";
+        bottomRow.innerHTML = `<span class="ctrl-game-name">${escapeHtml(loc.name)}</span><span class="ctrl-game-tag">${escapeHtml(tagText)}</span>`;
+        btn.appendChild(bottomRow);
+
+        btn.addEventListener("click", () => {
+          if (btn.disabled) return;
+          lobbyErrorState = null;
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "select_game", gameId: g.id }));
+          }
+        });
+        frag.appendChild(btn);
+      });
+      ctrlLobbyGames.appendChild(frag);
+      syncRemoteFocusState();
+    }
+
+    function getInviteUrl() {
+      const lang = encodeURIComponent(i18n.getLang());
+      return rawRoomCode
+        ? `${window.location.origin}/controller?code=${encodeURIComponent(rawRoomCode)}&lang=${lang}`
+        : `${window.location.origin}/controller?lang=${lang}`;
+    }
+
+    function renderCtrlQr() {
+      if (!rawRoomCode) return;
+      ctrlQrCode.textContent = roomCode || rawRoomCode;
+      if (window.QRCodeSVG) {
+        try { ctrlQrBox.innerHTML = window.QRCodeSVG.encode(getInviteUrl()); } catch {}
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // Universal In-Game Pause / Menu (Master phone drives TV Pause, Resume & Room Lobby)
+    // -----------------------------------------------------------------------
+
+    function pauseEls() {
+      return {
+        btn: document.getElementById("btn-ctrl-pause"),
+        overlay: document.getElementById("ctrl-pause-overlay"),
+        hint: document.getElementById("ctrl-pause-hint"),
+        actions: document.getElementById("ctrl-pause-actions"),
+      };
+    }
+
+    function syncPauseUI() {
+      const els = pauseEls();
+      const inRoomGame = Boolean(currentGame && deviceId !== null);
+      const master = inRoomGame && isMasterController();
+      document.body.classList.toggle("is-master-ctrl", master);
+      document.body.classList.toggle("host-paused", Boolean(inRoomGame && hostPaused));
+      if (els.btn) {
+        els.btn.textContent = hostPaused ? "▶" : "⏸";
+        els.btn.setAttribute("aria-pressed", hostPaused ? "true" : "false");
+      }
+      if (!els.overlay) return;
+      const show = Boolean(inRoomGame && hostPaused);
+      els.overlay.classList.toggle("visible", show);
+      if (!show) return;
+      if (els.actions) els.actions.style.display = master ? "" : "none";
+      if (els.hint) {
+        if (master) {
+          els.hint.textContent = i18n.t("ctrl.paused_master_hint");
+        } else {
+          const mId = computeMasterControllerId();
+          const mDev = mId !== undefined ? devices[mId] : null;
+          const mName = (mDev && mDev.nickname) || (mId !== undefined ? `#${mId}` : "—");
+          els.hint.textContent = i18n.t("ctrl.paused_guest_hint", { name: mName });
+        }
+      }
+    }
+
+    function setHostPaused(next, broadcast = false) {
+      const nextVal = Boolean(next);
+      if (broadcast) {
+        if (!currentGame || !isMasterController()) return;
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        ws.send(JSON.stringify({ type: nextVal ? "pause" : "resume" }));
+        // Server relays to Screen + other phones (not back to us) -> notify our own game iframe directly
+        postToGame({ action: nextVal ? "pause" : "resume" });
+        try { if (navigator.vibrate) navigator.vibrate(20); } catch {}
+      }
+      hostPaused = nextVal;
+      syncPauseUI();
+    }
+
+    function requestHostLobby() {
+      if (!currentGame || !isMasterController()) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ type: "select_game", gameId: null }));
+    }
+
+    function applyHostLanguageUI() {
+      i18n.applyDom(document);
+      document.title = i18n.t("ctrl.page_title");
+      renderStatusAndErrors();
+      updateOrientationBanner();
+      renderCtrlLobby();
+      syncPauseUI();
+      if (qrModal.classList.contains("visible")) renderCtrlQr();
+      if (searchModal && searchModal.classList.contains("visible")) {
+        const isVi = i18n.getLang() === "vi";
+        if (searchModalTitle) searchModalTitle.textContent = isVi ? "Tìm kiếm trò chơi" : "Search Games";
+        if (inputRemoteSearch) inputRemoteSearch.placeholder = i18n.t("ctrl.search_placeholder");
+        renderSearchResults(inputRemoteSearch ? inputRemoteSearch.value : "");
+      }
+    }
+
+    function handleLanguageSwitch(nextLang, notifyWs = true) {
+      i18n.setLang(nextLang);
+      applyHostLanguageUI();
+      if (notifyWs && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "set_language", language: nextLang }));
+      }
+    }
+
+    function mountGame(gameId, hash = "") {
+      currentGame = gameId || null;
+      currentHash = hash || "";
+      lobbyErrorState = null;
+      requestedOrientation = null;
+      orientBannerDismissed = false;
+      document.body.classList.toggle("in-game", Boolean(currentGame));
+      document.body.classList.remove("bar-expanded");
+      if (btnCtrlFs) btnCtrlFs.style.display = (!isEmbed && currentGame) ? "" : "none";
+      clearVictimFxBanner();
+      if (emojiPopover) emojiPopover.classList.remove("visible");
+      if (nativeChaosModal) nativeChaosModal.classList.remove("visible");
+      updateOrientationBanner();
+      hostPaused = false;
+      syncPauseUI();
+      if (!currentGame) {
+        lobbyOverlay.classList.add("visible");
+        ctrlFrame.src = "about:blank";
+        renderCtrlLobby();
+      } else {
+        lobbyOverlay.classList.remove("visible");
+        if (searchModal) searchModal.classList.remove("visible");
+        ctrlFrame.src = `/games/${encodeURIComponent(currentGame)}/controller.html${currentHash}`;
+      }
+      syncNativeChaosButton();
+    }
+
+    function disconnectRoom(reasonKey = "ctrl.disconnected") {
+      if (motionTimer) {
+        clearInterval(motionTimer);
+        motionTimer = null;
+      }
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+      if (ws) {
+        try { ws.close(1000, "Client left"); } catch {}
+        ws = null;
+      }
+      deviceId = null;
+      roomCode = null;
+      rawRoomCode = null;
+      currentGame = null;
+      devices = [];
+      lobbyState = null;
+      remoteFavActive = false;
+      ctrlCategory = "all";
+      requestedOrientation = null;
+      orientBannerDismissed = false;
+      document.body.classList.remove("in-game", "bar-expanded");
+      if (btnCtrlFs) btnCtrlFs.style.display = "none";
+      hostPaused = false;
+      syncPauseUI();
+      updateOrientationBanner();
+      lobbyErrorState = null;
+      statusKey = reasonKey;
+      wsDot.className = "dot";
+      roomLabel.textContent = "";
+      btnCtrlQr.style.display = "none";
+      btnEditName.style.display = "none";
+      btnLeave.style.display = "none";
+      if (btnEmojiCannon) btnEmojiCannon.style.display = "none";
+      if (btnNativeChaos) btnNativeChaos.style.display = "none";
+      if (emojiPopover) emojiPopover.classList.remove("visible");
+      if (nativeChaosModal) nativeChaosModal.classList.remove("visible");
+      clearVictimFxBanner();
+      if (typeof resetPhoneGauntletOnLeave === "function") resetPhoneGauntletOnLeave();
+      closeProfileModal();
+      qrModal.classList.remove("visible");
+      if (searchModal) searchModal.classList.remove("visible");
+      lobbyOverlay.classList.remove("visible");
+      joinOverlay.classList.add("visible");
+      ctrlFrame.src = "about:blank";
+      renderStatusAndErrors();
+      notifyParent("controller_disconnected", { reason: i18n.t(reasonKey) });
+    }
+
+    function connectToRoom(code, nickname) {
+      errorState = null;
+      const rawCode = String(code || "").replace(/\D+/g, "");
+      if (!/^\d{6}$/.test(rawCode)) {
+        errorState = { key: "ctrl.err_invalid_code" };
+        renderStatusAndErrors();
+        return;
+      }
+
+      if (ws) {
+        try { ws.close(); } catch {}
+      }
+
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${window.location.host}/ws?room=${encodeURIComponent(rawCode)}&role=controller`);
+      wsDot.className = "dot warn";
+      statusKey = "ctrl.connecting";
+      renderStatusAndErrors();
+
+      ws.addEventListener("open", () => {
+        ws.send(JSON.stringify({ type: "ping_sync", t0: Date.now() }));
+        ws.send(JSON.stringify({
+          type: "join_room",
+          code: rawCode,
+          nickname: nickname || i18n.t("common.player"),
+          avatar: activeAvatar || null,
+          uid: getOrCreateUid(),
+          language: i18n.getLang(),
+        }));
+
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        heartbeatTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send("ping");
+          }
+        }, 30000);
+      });
+
+      ws.addEventListener("message", (evt) => {
+        if (evt.data === "pong") return;
+        let msg;
+        try {
+          msg = JSON.parse(evt.data);
+        } catch {
+          return;
+        }
+
+        if (msg.type === "pong_sync") {
+          const rtt = Date.now() - msg.t0;
+          serverTimeOffset = Math.round(msg.serverTime - (Date.now() - rtt / 2));
+          return;
+        }
+
+        if (msg.type === "error") {
+          let errObj;
+          if (msg.code === "ROOM_NOT_FOUND") {
+            errObj = { key: "ctrl.err_room_not_found", vars: { code: formatDisplayCode(rawCode) || rawCode } };
+          } else if (msg.code === "ROOM_FULL") {
+            errObj = { key: "ctrl.err_room_full" };
+          } else if (msg.code === "NO_PLAYERS_IN_ROOM") {
+            errObj = { key: "ctrl.err_no_players" };
+          } else if (msg.code === "MASTER_ONLY") {
+            errObj = { key: "ctrl.err_master_only" };
+          } else if (msg.code === "NOT_ENOUGH_PLAYERS") {
+            errObj = { key: "ctrl.err_not_enough_players", vars: { required: msg.required || 2 } };
+          } else {
+            errObj = msg.message ? { raw: msg.message } : { key: "ctrl.err_join_failed" };
+          }
+          if (deviceId !== null) {
+            lobbyErrorState = errObj;
+            renderCtrlLobby();
+          } else {
+            errorState = errObj;
+            wsDot.className = "dot err";
+            statusKey = "ctrl.error";
+            renderStatusAndErrors();
+          }
+          return;
+        }
+
+        if (msg.type === "room_joined") {
+          deviceId = msg.device_id;
+          roomCode = msg.code;
+          rawRoomCode = msg.rawCode || String(msg.code || "").replace(/\D+/g, "");
+          availableGames = msg.games || [];
+          devices = Array.isArray(msg.devices) ? msg.devices : [];
+          wsDot.className = "dot live";
+          const me = devices[deviceId];
+          activeNickname = (me && me.nickname) || nickname || i18n.t("common.player");
+          if (me && me.avatar !== undefined) activeAvatar = me.avatar || null;
+          errorState = null;
+          lobbyErrorState = null;
+          roomLabel.textContent = roomCode;
+          btnCtrlQr.style.display = "";
+          btnEditName.style.display = "";
+          btnLeave.style.display = "";
+          if (btnEmojiCannon) btnEmojiCannon.style.display = "";
+          if (msg.party) {
+            hostPartyState = { ...hostPartyState, ...msg.party };
+            if (typeof applyPhonePartyBundle === "function") applyPhonePartyBundle(msg.party);
+          }
+          joinOverlay.classList.remove("visible");
+          renderStatusAndErrors();
+          mountGame(msg.gameId, msg.hash);
+          if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
+          notifyParent("controller_joined", { deviceId, code: roomCode, nickname: activeNickname });
+          return;
+        }
+
+        if (msg.type === "peer_joined") {
+          devices[msg.device_id] = msg.device_data;
+          if (!currentGame) renderCtrlLobby();
+          if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
+          syncPauseUI();
+          return;
+        }
+
+        if (msg.type === "peer_left") {
+          devices[msg.device_id] = null;
+          if (!currentGame) renderCtrlLobby();
+          if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
+          syncPauseUI();
+          return;
+        }
+
+        if (msg.type === "language_changed") {
+          if (currentGame) {
+            clearTimeout(reloadFallbackTimer);
+            postToGame({
+              action: "update_translations",
+              language: msg.language,
+              translations: msg.translations || {},
+            });
+            reloadFallbackTimer = setTimeout(() => {
+              if (currentGame) {
+                ctrlFrame.src = `/games/${encodeURIComponent(currentGame)}/controller.html${currentHash}`;
+              }
+            }, 150);
+          }
+          return;
+        }
+
+        if (msg.type === "load_game") {
+          if (msg.party) {
+            hostPartyState = { ...hostPartyState, ...msg.party };
+            if (typeof applyPhonePartyBundle === "function") applyPhonePartyBundle(msg.party);
+          }
+          mountGame(msg.gameId, msg.hash);
+          if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
+          return;
+        }
+
+        if (msg.type === "gauntlet_state") {
+          if (typeof applyPhoneGauntletState === "function" && msg.gauntlet) applyPhoneGauntletState(msg.gauntlet);
+          return;
+        }
+
+        if (msg.type === "game_vote_state") {
+          if (typeof applyPhoneGameVoteState === "function" && msg.gameVote) applyPhoneGameVoteState(msg.gameVote);
+          return;
+        }
+
+        if (msg.type === "party_state") {
+          hostPartyState = { ...hostPartyState, ...msg };
+          syncNativeChaosButton();
+          postToGame({ hostPartyEvent: "party_state", ...hostPartyState });
+          if (nativeSpectatorInst) nativeSpectatorInst.update({ chaosEnabled: hostPartyState.chaosEnabled });
+          return;
+        }
+
+        if (msg.type === "party_energy") {
+          postToGame({ hostPartyEvent: "party_energy", energy: msg.energy, cheering: msg.cheering });
+          if (nativeSpectatorInst) nativeSpectatorInst.update({ energy: msg.energy });
+          return;
+        }
+
+        if (msg.type === "party_notice") {
+          const text = formatPartyNotice(msg);
+          postToGame({ hostPartyEvent: "party_notice", code: msg.code, text });
+          if (nativeSpectatorInst) nativeSpectatorInst.update({ notice: text });
+          return;
+        }
+
+        if (msg.type === "party_sabotage_applied") {
+          if (msg.targetDeviceId === deviceId && (msg.cardId === "flip_controls" || msg.cardId === "freeze_action")) {
+            showVictimFxBanner(msg.cardId, msg.fromName, msg.durationMs);
+          }
+          if (msg.from === deviceId && typeof msg.senderEnergy === "number") {
+            postToGame({ hostPartyEvent: "party_energy", energy: msg.senderEnergy });
+            if (nativeSpectatorInst) nativeSpectatorInst.update({ energy: msg.senderEnergy });
+          }
+          postToGame({ hostPartyEvent: "party_sabotage_applied", ...msg });
+          return;
+        }
+
+        if (msg.type === "lobby_state") {
+          lobbyState = msg;
+          if (typeof msg.isFavorite === "boolean") {
+            remoteFavActive = msg.isFavorite;
+            syncRemoteFavUI();
+          }
+          if (typeof msg.muted === "boolean") {
+            remoteSoundMuted = msg.muted;
+            syncRemoteSoundUI();
+          }
+          if (!currentGame) syncRemoteFocusState();
+          return;
+        }
+
+        if (msg.type === "screen_disconnected") {
+          errorState = { key: "ctrl.err_screen_closed" };
+          disconnectRoom("ctrl.screen_closed");
+          return;
+        }
+
+        if (msg.type === "sdk_ready_ack") {
+          if (Array.isArray(msg.devices)) devices = msg.devices;
+          postToGame({
+            action: "ready",
+            device_id: msg.device_id,
+            code: msg.code,
+            devices: normalizeDevicesArray(msg.devices),
+            server_time_offset: serverTimeOffset,
+            translations: msg.translations,
+            gameConfiguration: msg.gameConfiguration,
+            gameSafeArea: msg.gameSafeArea,
+          });
+          return;
+        }
+
+        if (msg.type === "sdk_update") {
+          devices[msg.device_id] = msg.device_data || null;
+          if (msg.device_id === deviceId && msg.device_data && msg.device_data.avatar !== undefined) {
+            activeAvatar = msg.device_data.avatar || null;
+          }
+          if (!currentGame) renderCtrlLobby();
+          else syncPauseUI();
+          if (nativeSpectatorInst && nativeChaosModal && nativeChaosModal.classList.contains("visible")) {
+            const targets = [];
+            for (let i = 1; i < devices.length; i++) {
+              if (devices[i] && i !== deviceId) {
+                targets.push({
+                  deviceId: i,
+                  slot: targets.length,
+                  nickname: devices[i].nickname || `Player ${i}`,
+                  color: getAvatarColor(i),
+                  avatar: devices[i].avatar || null,
+                });
+              }
+            }
+            nativeSpectatorInst.update({ targets });
+          }
+          const normalized = msg.device_data ? normalizeDeviceForFrame(msg.device_data) : undefined;
+          postToGame({
+            action: "update",
+            device_id: msg.device_id,
+            device_data: normalized,
+          });
+          return;
+        }
+
+        if (msg.type === "sdk_message") {
+          postToGame({
+            action: "message",
+            from: msg.from,
+            to: msg.to,
+            data: msg.data,
+          });
+          return;
+        }
+
+        if (msg.type === "sdk_post") {
+          if (msg.payload && (msg.payload.action === "pause" || msg.payload.action === "resume")) {
+            // TV (Pause button / Esc) or another phone paused/resumed -> show/hide phone Pause overlay
+            if (currentGame) setHostPaused(msg.payload.action === "pause", false);
+          }
+          if (msg.payload && msg.payload.action === "profile") {
+            if (msg.payload.nickname) {
+              activeNickname = msg.payload.nickname;
+              if (deviceId !== null && devices[deviceId]) {
+                devices[deviceId].nickname = activeNickname;
+              }
+            }
+            if (Object.prototype.hasOwnProperty.call(msg.payload, "avatar")) {
+              activeAvatar = msg.payload.avatar || null;
+              if (deviceId !== null && devices[deviceId]) {
+                devices[deviceId].avatar = activeAvatar;
+              }
+              if (window.ACAvatarStudio) window.ACAvatarStudio.saveAvatar(activeAvatar);
+            }
+            renderStatusAndErrors();
+            if (!currentGame) renderCtrlLobby();
+          }
+          postToGame(msg.payload);
+        }
+      });
+
+      ws.addEventListener("close", () => {
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+        if (deviceId !== null) {
+          disconnectRoom("ctrl.disconnected");
+        }
+      });
+    }
+
+    // Bridge Controller Game Iframe <-> Durable Object WS
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || typeof data !== "object") return;
+
+      if (event.source === window.parent && data.hostCmd) {
+        if (data.hostCmd === "disconnect") {
+          disconnectRoom("ctrl.disconnected");
+        } else if (data.hostCmd === "reconnect" && data.code) {
+          inputCode.value = formatDisplayCode(data.code);
+          connectToRoom(data.code, inputNickname.value.trim() || paramName || i18n.t("common.player"));
+        } else if (data.hostCmd === "set_language" && data.language) {
+          handleLanguageSwitch(data.language, true);
+        }
+        return;
+      }
+
+      if (event.source !== ctrlFrame.contentWindow) return;
+
+      // Game controller iframes may request host-level Pause / Resume / Room Lobby (Master only)
+      if (data.hostCtrl) {
+        const cmd = String(data.hostCtrl);
+        if (cmd === "pause") setHostPaused(true, true);
+        else if (cmd === "resume") setHostPaused(false, true);
+        else if (cmd === "toggle_pause") setHostPaused(!hostPaused, true);
+        else if (cmd === "lobby") requestHostLobby();
+        return;
+      }
+
+      if (data.hostPartyAction) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
+        if (data.hostPartyAction === "sabotage") {
+          ws.send(JSON.stringify({ type: "party_sabotage", cardId: data.cardId, targetDeviceId: data.targetDeviceId }));
+        } else if (data.hostPartyAction === "cheer") {
+          ws.send(JSON.stringify({ type: "party_cheer", targetDeviceId: data.targetDeviceId }));
+        } else if (data.hostPartyAction === "toggle_split_brain") {
+          ws.send(JSON.stringify({ type: "party_config", splitBrainEnabled: Boolean(data.enabled) }));
+        } else if (data.hostPartyAction === "toggle_chaos") {
+          ws.send(JSON.stringify({ type: "party_config", chaosEnabled: Boolean(data.enabled) }));
+        } else if (data.hostPartyAction === "rotate_seats") {
+          ws.send(JSON.stringify({ type: "party_rotate_seats" }));
+        }
+        return;
+      }
+
+      if (data.action === "translations_applied") {
+        clearTimeout(reloadFallbackTimer);
+        return;
+      }
+
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+      if (data.action === "ready") {
+        if (data.device_motion) setupDeviceMotion(data.device_motion);
+        ws.send(JSON.stringify({
+          type: "sdk_ready",
+          version: data.version,
+          device_motion: data.device_motion,
+          synchronize_time: data.synchronize_time,
+          silencePlayers: data.silencePlayers,
+          supportsNativeGameSizing: data.supportsNativeGameSizing,
+          location: data.location,
+          translation: data.translation,
+        }));
+      } else if (data.action === "message") {
+        ws.send(JSON.stringify({
+          type: "sdk_message",
+          to: data.to,
+          data: data.data,
+        }));
+      } else if (data.action === "set") {
+        if (data.key === "vibrate") {
+          triggerVibrate(data.value);
+          return;
+        }
+        if (data.key === "orientation") {
+          const nextOrient = data.value || null;
+          if (nextOrient !== requestedOrientation) orientBannerDismissed = false;
+          requestedOrientation = nextOrient;
+          updateOrientationBanner();
+          return;
+        }
+        if (data.key === "login") {
+          openProfileModal();
+          return;
+        }
+        if (data.key === "ga" || data.key === "download_progress" || data.key === "load_stats") {
+          return;
+        }
+        ws.send(JSON.stringify({
+          type: "sdk_set",
+          key: data.key,
+          value: data.value,
+        }));
+      } else if (data.action === "event") {
+        ws.send(JSON.stringify({
+          type: "sdk_event",
+          eventType: data.type,
+          data: data.data,
+        }));
+      }
+    });
+
+    // Interactive AirConsole 0-9 Circular Touch Keypad + Physical Keyboard Formatting
+    function setCodeDigits(digits) {
+      inputCode.value = formatDisplayCode(digits);
+      if (errorState) {
+        errorState = null;
+        renderStatusAndErrors();
+      }
+    }
+
+    inputCode.addEventListener("input", () => {
+      const formatted = formatDisplayCode(inputCode.value);
+      if (inputCode.value !== formatted) {
+        inputCode.value = formatted;
+      }
+      if (errorState) {
+        errorState = null;
+        renderStatusAndErrors();
+      }
+    });
+
+    let clearHoldTimer = null;
+    let clearLongPressed = false;
+
+    if (keyClear) {
+      const startClearHold = () => {
+        clearLongPressed = false;
+        clearTimeout(clearHoldTimer);
+        clearHoldTimer = setTimeout(() => {
+          clearLongPressed = true;
+          setCodeDigits("");
+        }, 450);
+      };
+      const stopClearHold = () => {
+        clearTimeout(clearHoldTimer);
+        clearHoldTimer = null;
+      };
+      keyClear.addEventListener("pointerdown", startClearHold);
+      keyClear.addEventListener("pointerup", stopClearHold);
+      keyClear.addEventListener("pointerleave", stopClearHold);
+      keyClear.addEventListener("pointercancel", stopClearHold);
+    }
+
+    if (codeKeypad) {
+      codeKeypad.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-key]");
+        if (!btn) return;
+        const key = btn.getAttribute("data-key");
+        if (key === "clear") {
+          if (clearLongPressed) {
+            clearLongPressed = false;
+            return;
+          }
+          const digits = inputCode.value.replace(/\D+/g, "");
+          setCodeDigits(digits.slice(0, -1));
+          return;
+        }
+        if (key === "submit") {
+          if (typeof joinForm.requestSubmit === "function") {
+            joinForm.requestSubmit();
+          } else {
+            joinForm.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          }
+          return;
+        }
+        if (/^\d$/.test(key)) {
+          const digits = inputCode.value.replace(/\D+/g, "").slice(0, 6);
+          if (digits.length < 6) {
+            setCodeDigits(digits + key);
+          }
+        }
+      });
+    }
+
+    i18n.mountToggle(document.getElementById("lang-toggle"), (nextLang) => {
+      handleLanguageSwitch(nextLang, true);
+    });
+
+    joinForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const code = inputCode.value.trim();
+      const nick = inputNickname.value.trim() || i18n.t("common.player");
+      try { localStorage.setItem("cf_airconsole_nick", nick); } catch {}
+      connectToRoom(code, nick);
+    });
+
+    function closeProfileModal() {
+      if (avatarPickerInst) {
+        try { avatarPickerInst.stopCamera(); } catch {}
+        avatarPickerInst = null;
+      }
+      if (profileAvatarMount) profileAvatarMount.innerHTML = "";
+      profileModal.classList.remove("visible");
+    }
+
+    function openProfileModal() {
+      modalNickname.value = activeNickname || inputNickname.value || "";
+      if (avatarPickerInst) {
+        try { avatarPickerInst.stopCamera(); } catch {}
+        avatarPickerInst = null;
+      }
+      if (profileAvatarMount && window.ACAvatarStudio) {
+        avatarPickerInst = window.ACAvatarStudio.mountPicker(profileAvatarMount, {
+          isVi: i18n.getLang() === "vi",
+          initialAvatar: activeAvatar,
+          nickname: activeNickname || inputNickname.value || "P",
+          color: getAvatarColor(deviceId || 1),
+        });
+      }
+      profileModal.classList.add("visible");
+    }
+
+    let qrOpenedScreenPopover = false;
+
+    function openQrModal(syncScreen = false) {
+      if (!rawRoomCode) return;
+      renderCtrlQr();
+      qrModal.classList.add("visible");
+      if (syncScreen) {
+        qrOpenedScreenPopover = sendLobbyNav("add_phones");
+      } else {
+        qrOpenedScreenPopover = false;
+      }
+    }
+
+    function closeQrModal() {
+      qrModal.classList.remove("visible");
+      if (qrOpenedScreenPopover) {
+        qrOpenedScreenPopover = false;
+        sendLobbyNav("back");
+      }
+    }
+
+    function renderSearchResults(queryText) {
+      if (!searchResults) return;
+      const isVi = i18n.getLang() === "vi";
+      const count = getConnectedPlayers().length;
+      const isMaster = isMasterController();
+      const matches = availableGames.filter((g) => i18n.matchesSearch(g, queryText));
+      if (searchResultsCount) {
+        searchResultsCount.textContent = `${matches.length} / ${availableGames.length}`;
+      }
+      searchResults.innerHTML = "";
+      if (!matches.length) {
+        const empty = document.createElement("div");
+        empty.className = "search-empty";
+        empty.textContent = isVi ? "Không tìm thấy trò chơi phù hợp." : "No matching games found.";
+        searchResults.appendChild(empty);
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      matches.forEach((g, idx) => {
+        const loc = i18n.localizeGame(g);
+        const minPlayers = Math.max(1, Number(g.minPlayers) || 1);
+        const maxPlayers = Math.max(minPlayers, Number(g.maxPlayers) || minPlayers);
+        const canLaunch = isMaster && count >= minPlayers;
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "search-result-item";
+        item.dataset.gameId = g.id;
+        item.disabled = !canLaunch;
+
+        const left = document.createElement("div");
+        left.className = "search-result-left";
+
+        const thumb = document.createElement("div");
+        thumb.className = "search-result-thumb";
+        thumb.style.setProperty("--thumb-accent", g.accent || "#35c255");
+        thumb.textContent = i18n.getGameMonogram(loc.name || g.id);
+        const bgUrl = g.backgroundUrl || g.iconUrl || "";
+        if (bgUrl) {
+          const img = document.createElement("img");
+          img.src = bgUrl;
+          img.alt = "";
+          img.loading = idx < 8 ? "eager" : "lazy";
+          img.decoding = "async";
+          img.addEventListener("error", () => { img.style.display = "none"; });
+          thumb.appendChild(img);
+        }
+        left.appendChild(thumb);
+
+        const info = document.createElement("div");
+        info.className = "search-result-info";
+        const nameEl = document.createElement("span");
+        nameEl.className = "search-result-name";
+        nameEl.textContent = loc.name;
+        info.appendChild(nameEl);
+
+        const visibleTags = (Array.isArray(g.tags) ? g.tags : [])
+          .filter((t) => !/^(portal|local|cloudflare|sdk.*)$/i.test(String(t || "").trim()))
+          .slice(0, 3);
+        const tagsEl = document.createElement("span");
+        tagsEl.className = "search-result-tags";
+        tagsEl.textContent = visibleTags.length
+          ? visibleTags.join(" • ")
+          : (minPlayers === maxPlayers ? `${minPlayers}P` : `${minPlayers}-${maxPlayers}P`);
+        info.appendChild(tagsEl);
+        left.appendChild(info);
+        item.appendChild(left);
+
+        const cta = document.createElement("span");
+        cta.className = "search-result-cta";
+        cta.textContent = canLaunch
+          ? (isVi ? "▶ Chơi" : "▶ Play")
+          : (minPlayers === maxPlayers ? `${minPlayers}P` : `${minPlayers}-${maxPlayers}P`);
+        item.appendChild(cta);
+
+        item.addEventListener("click", () => {
+          if (item.disabled) return;
+          searchModal.classList.remove("visible");
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "select_game", gameId: g.id }));
+          }
+        });
+        frag.appendChild(item);
+      });
+      searchResults.appendChild(frag);
+    }
+
+    function openSearchModal() {
+      if (!searchModal) return;
+      const isVi = i18n.getLang() === "vi";
+      if (searchModalTitle) searchModalTitle.textContent = isVi ? "Tìm kiếm trò chơi" : "Search Games";
+      if (inputRemoteSearch) {
+        inputRemoteSearch.placeholder = i18n.t("ctrl.search_placeholder");
+        inputRemoteSearch.value = "";
+      }
+      renderSearchResults("");
+      searchModal.classList.add("visible");
+      sendLobbyNav("search", "");
+      setTimeout(() => { try { inputRemoteSearch.focus(); } catch {} }, 40);
+    }
+
+    function scrollToGamesDrawer() {
+      if (!lobbyDrawerBelow) return;
+      lobbyDrawerBelow.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    // AirConsole Circular 4-Way D-Pad + Center Enter wiring
+    for (const btn of dpadButtons) {
+      const action = btn.getAttribute("data-dpad");
+      const setPressed = (on) => btn.classList.toggle("pressed", on);
+      btn.addEventListener("pointerdown", () => {
+        if (!btn.disabled) setPressed(true);
+      });
+      btn.addEventListener("pointerup", () => setPressed(false));
+      btn.addEventListener("pointerleave", () => setPressed(false));
+      btn.addEventListener("pointercancel", () => setPressed(false));
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        sendLobbyNav(action);
+      });
+    }
+
+    // 5 Circular Utility Buttons wiring (all synced to TV Screen)
+    if (btnRemoteSearch) {
+      btnRemoteSearch.addEventListener("click", () => {
+        triggerRemoteTapHaptic();
+        openSearchModal();
+      });
+    }
+    if (btnDrawerSearch) {
+      btnDrawerSearch.addEventListener("click", () => {
+        triggerRemoteTapHaptic();
+        openSearchModal();
+      });
+    }
+    if (inputRemoteSearch) {
+      inputRemoteSearch.addEventListener("input", () => {
+        const q = inputRemoteSearch.value;
+        renderSearchResults(q);
+        sendLobbyNav("search", q);
+      });
+    }
+    if (searchForm) {
+      searchForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const firstReady = searchResults && searchResults.querySelector(".search-result-item:not(:disabled)");
+        if (firstReady) firstReady.click();
+      });
+    }
+    if (btnCloseSearch) {
+      btnCloseSearch.addEventListener("click", () => searchModal.classList.remove("visible"));
+    }
+    if (searchModal) {
+      searchModal.addEventListener("click", (e) => {
+        if (e.target === searchModal) searchModal.classList.remove("visible");
+      });
+    }
+    if (btnRemoteQr) {
+      btnRemoteQr.addEventListener("click", () => {
+        triggerRemoteTapHaptic();
+        openQrModal(true);
+      });
+    }
+    if (btnRemoteGrid) {
+      btnRemoteGrid.addEventListener("click", () => {
+        if (!sendLobbyNav("toggle_grid")) {
+          triggerRemoteTapHaptic();
+          scrollToGamesDrawer();
+        }
+      });
+    }
+    if (btnRemoteFav) {
+      btnRemoteFav.addEventListener("click", () => {
+        remoteFavActive = !remoteFavActive;
+        syncRemoteFavUI();
+        if (!sendLobbyNav("toggle_favorite")) triggerRemoteTapHaptic();
+      });
+    }
+    if (btnRemoteSound) {
+      btnRemoteSound.addEventListener("click", () => {
+        remoteSoundMuted = !remoteSoundMuted;
+        syncRemoteSoundUI();
+        if (isMasterController() && ws && ws.readyState === WebSocket.OPEN && !currentGame) {
+          ws.send(JSON.stringify({ type: "lobby_nav", action: "toggle_sound" }));
+        }
+        if (!remoteSoundMuted) triggerRemoteTapHaptic();
+      });
+    }
+
+    // Keyboard Arrow + Enter support when Remote Lobby is active
+    window.addEventListener("keydown", (e) => {
+      if (!lobbyOverlay.classList.contains("visible") || currentGame) return;
+      if (e.key === "Escape" && searchModal && searchModal.classList.contains("visible")) {
+        searchModal.classList.remove("visible");
+        return;
+      }
+      if (qrModal.classList.contains("visible") || profileModal.classList.contains("visible") || (searchModal && searchModal.classList.contains("visible"))) return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "Enter" && tag === "BUTTON" && !document.activeElement.hasAttribute("data-dpad")) return;
+      const keyMap = {
+        ArrowUp: "up",
+        ArrowDown: "down",
+        ArrowLeft: "left",
+        ArrowRight: "right",
+        Enter: "select",
+      };
+      const action = keyMap[e.key];
+      if (!action || !isMasterController()) return;
+      e.preventDefault();
+      const targetBtn = document.querySelector(`[data-dpad="${action}"]`);
+      if (targetBtn) {
+        targetBtn.classList.add("pressed");
+        setTimeout(() => targetBtn.classList.remove("pressed"), 120);
+      }
+      sendLobbyNav(action);
+    });
+
+    btnCtrlQr.addEventListener("click", () => openQrModal(false));
+    btnCloseCtrlQr.addEventListener("click", closeQrModal);
+    btnCopyCtrlQr.addEventListener("click", () => {
+      navigator.clipboard?.writeText(getInviteUrl()).catch(() => {});
+      btnCopyCtrlQr.textContent = i18n.t("common.copied");
+      setTimeout(() => { btnCopyCtrlQr.textContent = i18n.t("ctrl.qr_copy_link"); }, 1200);
+    });
+
+    btnLeave.addEventListener("click", () => disconnectRoom("ctrl.left_room"));
+    btnEditName.addEventListener("click", openProfileModal);
+    if (btnLobbyEditName) btnLobbyEditName.addEventListener("click", openProfileModal);
+    if (btnLobbyEditAvatar) btnLobbyEditAvatar.addEventListener("click", openProfileModal);
+    btnCancelProfile.addEventListener("click", closeProfileModal);
+    profileModal.addEventListener("click", (e) => {
+      if (e.target === profileModal) closeProfileModal();
+    });
+    profileForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const next = modalNickname.value.trim();
+      const nextAvatar = avatarPickerInst ? avatarPickerInst.getValue() : activeAvatar;
+      if (window.ACAvatarStudio) window.ACAvatarStudio.saveAvatar(nextAvatar);
+      activeAvatar = nextAvatar || null;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const payload = { type: "update_profile", avatar: activeAvatar };
+        if (next) {
+          inputNickname.value = next;
+          try { localStorage.setItem("cf_airconsole_nick", next); } catch {}
+          payload.nickname = next;
+        }
+        ws.send(JSON.stringify(payload));
+      }
+      closeProfileModal();
+    });
+
+    // ---------------------------------------------------------------------
+    // Phase 1 Party Engine UI: Emoji Cannon, Victim Sabotage Banner & Native Chaos Drawer
+    // ---------------------------------------------------------------------
+    const ctrlStageEl = document.getElementById("ctrl-stage");
+    const btnEmojiCannon = document.getElementById("btn-emoji-cannon");
+    const btnNativeChaos = document.getElementById("btn-native-chaos");
+    const emojiPopover = document.getElementById("emoji-popover");
+    const victimFxBanner = document.getElementById("victim-fx-banner");
+    const nativeChaosModal = document.getElementById("native-chaos-modal");
+    const nativeChaosMount = document.getElementById("native-chaos-mount");
+    const btnCloseNativeChaos = document.getElementById("btn-close-native-chaos");
+
+    const EMOJI_ITEMS = [
+      { id: "laugh",  icon: "😂", en: "Haha",   vi: "Haha" },
+      { id: "fire",   icon: "🔥", en: "Fire",   vi: "Cháy!" },
+      { id: "tomato", icon: "🍅", en: "Boo",    vi: "Cà chua" },
+      { id: "clap",   icon: "👏", en: "GG",     vi: "Vỗ tay" },
+      { id: "skull",  icon: "💀", en: "No way", vi: "Ảo thế!" },
+      { id: "sos",    icon: "🆘", en: "Help!",  vi: "Cứu tôi" },
+      { id: "shock",  icon: "😱", en: "Whoa",   vi: "Hú hồn" },
+      { id: "crown",  icon: "👑", en: "MVP",    vi: "Đỉnh!" },
+    ];
+
+    let hostPartyState = { chaosEnabled: true, splitBrainEnabled: true, seatOffset: 0 };
+    let emojiCooldownTimer = null;
+    let victimFxTimer = null;
+    let victimFxInterval = null;
+    let nativeSpectatorInst = null;
+
+    function renderEmojiPopover() {
+      if (!emojiPopover) return;
+      const isVi = i18n.getLang() === "vi";
+      emojiPopover.innerHTML = "";
+      for (const item of EMOJI_ITEMS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "emoji-fire-btn";
+        b.dataset.emojiId = item.id;
+        b.innerHTML = `<span class="eg">${item.icon}</span><span class="el">${isVi ? item.vi : item.en}</span>`;
+        b.addEventListener("click", () => {
+          if (!ws || ws.readyState !== WebSocket.OPEN) return;
+          ws.send(JSON.stringify({ type: "party_emoji", presetId: item.id }));
+          triggerVibrate(16);
+          emojiPopover.querySelectorAll(".emoji-fire-btn").forEach((x) => { x.disabled = true; });
+          clearTimeout(emojiCooldownTimer);
+          emojiCooldownTimer = setTimeout(() => {
+            emojiPopover.querySelectorAll(".emoji-fire-btn").forEach((x) => { x.disabled = false; });
+          }, 1220);
+        });
+        emojiPopover.appendChild(b);
+      }
+    }
+
+    if (btnEmojiCannon) {
+      btnEmojiCannon.addEventListener("click", (e) => {
+        e.stopPropagation();
+        renderEmojiPopover();
+        emojiPopover.classList.toggle("visible");
+      });
+    }
+    document.addEventListener("click", (e) => {
+      if (emojiPopover && emojiPopover.classList.contains("visible") && !emojiPopover.contains(e.target) && e.target !== btnEmojiCannon) {
+        emojiPopover.classList.remove("visible");
+      }
+    });
+
+    function clearVictimFxBanner() {
+      clearTimeout(victimFxTimer);
+      clearInterval(victimFxInterval);
+      if (victimFxBanner) {
+        victimFxBanner.classList.remove("visible", "freeze");
+        victimFxBanner.textContent = "";
+      }
+      if (ctrlStageEl) ctrlStageEl.classList.remove("victim-flipped", "victim-frozen");
+    }
+
+    function showVictimFxBanner(cardId, fromName, durationMs) {
+      clearVictimFxBanner();
+      const dur = Math.max(1000, Number(durationMs) || 4000);
+      const endsAt = Date.now() + dur;
+      const isFreeze = cardId === "freeze_action";
+      const isVi = i18n.getLang() === "vi";
+      try {
+        if (navigator.vibrate) navigator.vibrate([80, 40, 80, 40, 120]);
+      } catch {}
+      if (ctrlStageEl) ctrlStageEl.classList.add(isFreeze ? "victim-frozen" : "victim-flipped");
+      if (victimFxBanner) {
+        victimFxBanner.classList.toggle("freeze", isFreeze);
+        victimFxBanner.classList.add("visible");
+        const updateTxt = () => {
+          const left = Math.max(0, (endsAt - Date.now()) / 1000).toFixed(1);
+          victimFxBanner.textContent = isFreeze
+            ? (isVi ? `🧊 ĐÓNG BĂNG NÚT bởi ${fromName}! (${left}s)` : `🧊 FROZEN by ${fromName}! (${left}s)`)
+            : (isVi ? `🌀 ĐẢO NGƯỢC PHÍM bởi ${fromName}! (${left}s)` : `🌀 CONTROLS FLIPPED by ${fromName}! (${left}s)`);
+        };
+        updateTxt();
+        victimFxInterval = setInterval(updateTxt, 150);
+      }
+      victimFxTimer = setTimeout(clearVictimFxBanner, dur);
+    }
+
+    function formatPartyNotice(msg) {
+      const isVi = i18n.getLang() === "vi";
+      if (msg.code === "CHAOS_DISABLED") return isVi ? "Chủ phòng đang tắt Chế độ Phá Đám." : "Chaos Mode is turned OFF.";
+      if (msg.code === "LOW_ENERGY") return isVi ? `Chưa đủ năng lượng (cần ${msg.required || 35}⚡).` : `Not enough energy (need ${msg.required || 35}⚡).`;
+      if (msg.code === "TV_FX_BUSY") return isVi ? "TV đang có quá nhiều hiệu ứng, đợi 1 chút!" : "TV already has 2 active FX, wait a moment!";
+      if (msg.code === "TARGET_SHIELDED") {
+        const s = Math.max(1, Math.ceil((Number(msg.remainingMs) || 1000) / 1000));
+        return isVi ? `Mục tiêu đang có khiên bảo vệ (${s}s)!` : `Target has shield immunity (${s}s)!`;
+      }
+      if (msg.code === "SPECTATOR_ONLY") return isVi ? "Chỉ khán giả mới được dùng bài Phá Đám." : "Spectators only.";
+      return "";
+    }
+
+    function syncNativeChaosButton() {
+      if (!btnNativeChaos) return;
+      if (!currentGame || deviceId === null) {
+        btnNativeChaos.style.display = "none";
+        return;
+      }
+      const g = availableGames.find((x) => x.id === currentGame);
+      // Only show top-bar Chaos modal button for NATIVE (non-portal) games where user is a spectator
+      const isPortal = Boolean(g && (g.portal || g.source === "portal"));
+      if (!g || isPortal) {
+        btnNativeChaos.style.display = "none";
+        return;
+      }
+      const ctrls = [];
+      for (let i = 1; i < devices.length; i++) if (devices[i]) ctrls.push(i);
+      const rawIdx = ctrls.indexOf(deviceId);
+      const n = ctrls.length || 1;
+      const offset = (((Number(hostPartyState.seatOffset) || 0) % n) + n) % n;
+      const slot = rawIdx >= 0 ? (((rawIdx - offset) % n) + n) % n : 0;
+      const isSpec = slot >= Math.max(1, Number(g.maxPlayers) || 4);
+      btnNativeChaos.style.display = isSpec ? "" : "none";
+      if (!isSpec && nativeChaosModal) nativeChaosModal.classList.remove("visible");
+    }
+
+    if (btnNativeChaos) {
+      btnNativeChaos.addEventListener("click", () => {
+        if (!nativeChaosModal || !nativeChaosMount || !window.SpectatorDeck) return;
+        const opening = !nativeChaosModal.classList.contains("visible");
+        nativeChaosModal.classList.toggle("visible", opening);
+        if (opening) {
+          if (nativeSpectatorInst) nativeSpectatorInst.destroy();
+          const targets = [];
+          for (let i = 1; i < devices.length; i++) {
+            if (devices[i] && i !== deviceId) {
+              targets.push({
+                deviceId: i,
+                slot: targets.length,
+                nickname: devices[i].nickname || `Player ${i}`,
+                color: getAvatarColor(i),
+                avatar: devices[i].avatar || null,
+              });
+            }
+          }
+          nativeSpectatorInst = window.SpectatorDeck.mount(nativeChaosMount, {
+            isVi: i18n.getLang() === "vi",
+            nativeOnly: true,
+            onSabotage: (cardId, targetDeviceId) => {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "party_sabotage", cardId, targetDeviceId }));
+              }
+            },
+            onCheer: (targetDeviceId) => {
+              if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: "party_cheer", targetDeviceId }));
+              }
+            },
+          });
+          nativeSpectatorInst.update({ chaosEnabled: hostPartyState.chaosEnabled, targets });
+        }
+      });
+    }
+    if (btnCloseNativeChaos) {
+      btnCloseNativeChaos.addEventListener("click", () => nativeChaosModal.classList.remove("visible"));
+    }
+
+    // ---------------------------------------------------------------------
+    // Phase 3 UI: Party Gauntlet, Crowd Game Vote, Punishment Wheel & Winner Card
+    // ---------------------------------------------------------------------
+    const ctrlPartyBar = document.getElementById("ctrl-party-bar");
+    const btnCtrlGauntlet = document.getElementById("btn-ctrl-gauntlet");
+    const btnCtrlVote = document.getElementById("btn-ctrl-vote");
+    const btnCtrlWheel = document.getElementById("btn-ctrl-wheel");
+    const btnCtrlEndRound = document.getElementById("btn-ctrl-end-round");
+    const gauntletPhoneOverlay = document.getElementById("gauntlet-phone-overlay");
+
+    let phoneGauntletState = { active: false, phase: "idle", rounds: [], roundIndex: 0, wheelOpen: false, punishments: [], scores: {}, roundVotes: {} };
+    let phoneGameVoteState = { active: false, candidates: [], votes: {} };
+    let phoneGauntletSetupOpen = false;
+    let phoneGauntletStudio = null;
+
+    if (window.ACGauntletStudio && gauntletPhoneOverlay) {
+      phoneGauntletStudio = window.ACGauntletStudio.mountOverlay(gauntletPhoneOverlay, {
+        isPhone: true,
+        isVi: () => i18n.getLang() === "vi",
+        isMuted: () => remoteSoundMuted,
+        getShareUrl: () => window.location.origin,
+        onClose: () => {
+          phoneGauntletSetupOpen = false;
+          syncPhoneGauntletUI();
+        },
+        onStartGauntlet: ({ presetId, autoRotate }) => {
+          phoneGauntletSetupOpen = false;
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_start", presetId, autoRotate }));
+          }
+          syncPhoneGauntletUI();
+        },
+        onVoteMvp: (targetDeviceId) => {
+          triggerVibrate(14);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_vote_mvp", targetDeviceId }));
+          }
+        },
+        onAwardRound: (rankedIds) => {
+          triggerVibrate(18);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_award_round", rankedIds }));
+          }
+        },
+        onStopGauntlet: () => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_stop" }));
+          }
+        },
+        onOpenWheel: () => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_open", open: true }));
+          }
+        },
+        onCloseWheel: () => {
+          if (isMasterController() && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_open", open: false }));
+          } else {
+            phoneGauntletState = { ...phoneGauntletState, wheelOpen: false };
+            syncPhoneGauntletUI();
+          }
+        },
+        onBackToPodium: () => {
+          if (isMasterController() && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_open", open: false }));
+          }
+        },
+        onUpdatePunishments: (punishments) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_update", punishments }));
+          }
+        },
+        onSpinWheel: (victimDeviceId) => {
+          triggerVibrate(22);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_spin", victimDeviceId }));
+          }
+        },
+        onCastGameVote: (gameId) => {
+          triggerVibrate(14);
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "game_vote_cast", gameId }));
+          }
+        },
+        onFinishGameVote: (cancel) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "game_vote_finish", cancel: Boolean(cancel) }));
+          }
+        },
+      });
+    }
+
+    function syncCtrlPartyLobbyBar(isMaster) {
+      if (!ctrlPartyBar) return;
+      ctrlPartyBar.style.display = isMaster ? "flex" : "none";
+      const isVi = i18n.getLang() === "vi";
+      if (btnCtrlGauntlet) btnCtrlGauntlet.textContent = isVi ? "🏆 Đại Hội" : "🏆 Gauntlet";
+      if (btnCtrlVote) btnCtrlVote.textContent = isVi ? "🗳️ Bầu Chọn" : "🗳️ Vote Game";
+      if (btnCtrlWheel) btnCtrlWheel.textContent = isVi ? "🎡 Vòng Quay" : "🎡 Wheel";
+    }
+
+    function applyPhonePartyBundle(partyObj) {
+      if (!partyObj) return;
+      if (partyObj.gauntlet) phoneGauntletState = partyObj.gauntlet;
+      if (partyObj.gameVote) phoneGameVoteState = partyObj.gameVote;
+    }
+
+    function applyPhoneGauntletState(next) {
+      phoneGauntletState = next;
+      phoneGauntletSetupOpen = false;
+      syncPhoneGauntletUI();
+    }
+
+    function applyPhoneGameVoteState(next) {
+      phoneGameVoteState = next;
+      syncPhoneGauntletUI();
+    }
+
+    function resetPhoneGauntletOnLeave() {
+      phoneGauntletSetupOpen = false;
+      phoneGauntletState = { active: false, phase: "idle", rounds: [], roundIndex: 0, wheelOpen: false, punishments: [], scores: {}, roundVotes: {} };
+      phoneGameVoteState = { active: false, candidates: [], votes: {} };
+      if (btnCtrlEndRound) btnCtrlEndRound.style.display = "none";
+      if (phoneGauntletStudio) phoneGauntletStudio.render({ mode: "none" });
+    }
+
+    function syncPhoneGauntletUI() {
+      const isMaster = isMasterController();
+      const showEndBtn = Boolean(
+        isMaster && currentGame && phoneGauntletState && phoneGauntletState.active && phoneGauntletState.phase === "playing"
+      );
+      if (btnCtrlEndRound) {
+        btnCtrlEndRound.style.display = showEndBtn ? "" : "none";
+        btnCtrlEndRound.textContent = i18n.getLang() === "vi" ? "🏁 Chốt Vòng" : "🏁 End Round";
+      }
+      if (!phoneGauntletStudio || deviceId === null) return;
+
+      let mode = "none";
+      if (phoneGauntletState && phoneGauntletState.wheelOpen) mode = "wheel";
+      else if (phoneGameVoteState && phoneGameVoteState.active && !currentGame) mode = "game_vote";
+      else if (phoneGauntletState && phoneGauntletState.active && phoneGauntletState.phase === "round_award") mode = "round_award";
+      else if (phoneGauntletState && phoneGauntletState.active && phoneGauntletState.phase === "podium") mode = "podium";
+      else if (phoneGauntletSetupOpen && isMaster && !currentGame) mode = "gauntlet_setup";
+
+      const players = getConnectedPlayers().map(({ id, dev }) => ({
+        id,
+        nickname: dev.nickname || `${i18n.t("common.player")} ${id}`,
+        avatar: dev.avatar || null,
+        color: getAvatarColor(id),
+      }));
+
+      phoneGauntletStudio.render({
+        mode,
+        canControl: isMaster,
+        myDeviceId: deviceId,
+        players,
+        games: availableGames,
+        gauntlet: phoneGauntletState,
+        gameVote: phoneGameVoteState,
+      });
+    }
+
+    if (btnCtrlGauntlet) {
+      btnCtrlGauntlet.addEventListener("click", () => {
+        phoneGauntletSetupOpen = true;
+        syncPhoneGauntletUI();
+      });
+    }
+    if (btnCtrlVote) {
+      btnCtrlVote.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "game_vote_start" }));
+        }
+      });
+    }
+    if (btnCtrlWheel) {
+      btnCtrlWheel.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "party_wheel_open", open: true }));
+        }
+      });
+    }
+    if (btnCtrlEndRound) {
+      btnCtrlEndRound.addEventListener("click", () => {
+        triggerVibrate(18);
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "gauntlet_end_round" }));
+        }
+      });
+    }
+
+    async function init() {
+      // Universal Pause / Menu controls (bound once)
+      (function bindPauseControls() {
+        const els = pauseEls();
+        if (els.btn) {
+          els.btn.addEventListener("click", () => setHostPaused(!hostPaused, true));
+        }
+        const resumeBtn = document.getElementById("btn-ctrl-resume");
+        if (resumeBtn) resumeBtn.addEventListener("click", () => setHostPaused(false, true));
+        const lobbyBtn = document.getElementById("btn-ctrl-pause-lobby");
+        if (lobbyBtn) lobbyBtn.addEventListener("click", () => requestHostLobby());
+      })();
+      applyHostLanguageUI();
+      let savedName = paramName;
+      if (!savedName) {
+        try { savedName = localStorage.getItem("cf_airconsole_nick") || ""; } catch {}
+      }
+      if (!savedName) {
+        savedName = `${i18n.t("common.player")} ${Math.floor(Math.random() * 90 + 10)}`;
+      }
+      inputNickname.value = savedName;
+
+      if (paramCode) {
+        inputCode.value = formatDisplayCode(paramCode);
+        if (autoJoinParam !== "0") {
+          connectToRoom(paramCode, savedName);
+        }
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/latest-room");
+        const data = await res.json();
+        if (data && data.code) {
+          inputCode.value = formatDisplayCode(data.code);
+          if (autoJoinParam === "1") {
+            connectToRoom(data.rawCode || data.code, savedName);
+          }
+        }
+      } catch {
+        // ignore if unreachable
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

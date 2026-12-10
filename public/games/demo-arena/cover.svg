@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <radialGradient id="g1" cx="22%" cy="30%" r="58%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#050814" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="80%" cy="68%" r="55%">
+      <stop offset="0%" stop-color="#f43f5e" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#050814" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g3" cx="55%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#050814" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crys" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#67e8f9"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+    <filter id="neon" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="#060a18"/>
+  <rect width="640" height="360" fill="url(#g1)"/>
+  <rect width="640" height="360" fill="url(#g2)"/>
+  <rect width="640" height="360" fill="url(#g3)"/>
+  <!-- Perspective Arena Grid -->
+  <g stroke="#22d3ee" stroke-opacity="0.16" stroke-width="1.2">
+    <line x1="0" y1="60" x2="640" y2="60"/>
+    <line x1="0" y1="120" x2="640" y2="120"/>
+    <line x1="0" y1="180" x2="640" y2="180"/>
+    <line x1="0" y1="240" x2="640" y2="240"/>
+    <line x1="0" y1="300" x2="640" y2="300"/>
+    <line x1="80" y1="0" x2="80" y2="360"/>
+    <line x1="160" y1="0" x2="160" y2="360"/>
+    <line x1="240" y1="0" x2="240" y2="360"/>
+    <line x1="320" y1="0" x2="320" y2="360"/>
+    <line x1="400" y1="0" x2="400" y2="360"/>
+    <line x1="480" y1="0" x2="480" y2="360"/>
+    <line x1="560" y1="0" x2="560" y2="360"/>
+  </g>
+  <!-- Energy Shockwave Rings -->
+  <circle cx="485" cy="145" r="95" fill="none" stroke="#22d3ee" stroke-opacity="0.32" stroke-width="2.5"/>
+  <circle cx="485" cy="145" r="142" fill="none" stroke="#a855f7" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="12 10"/>
+  <!-- Dash Trails & Player Orbs -->
+  <path d="M90 250 Q210 190 330 220" fill="none" stroke="#22d3ee" stroke-width="6" stroke-linecap="round" opacity="0.55" filter="url(#neon)"/>
+  <circle cx="330" cy="220" r="18" fill="#22d3ee" stroke="#e0f2fe" stroke-width="3" filter="url(#neon)"/>
+  <path d="M585 265 Q490 245 435 280" fill="none" stroke="#f43f5e" stroke-width="6" stroke-linecap="round" opacity="0.55" filter="url(#neon)"/>
+  <circle cx="435" cy="280" r="16" fill="#f43f5e" stroke="#ffe4e6" stroke-width="3" filter="url(#neon)"/>
+  <!-- Glowing Arena Crystals -->
+  <g filter="url(#neon)">
+    <polygon points="485,82 522,145 485,208 448,145" fill="url(#crys)" stroke="#e0f2fe" stroke-width="2.5"/>
+    <polygon points="210,72 228,104 210,136 192,104" fill="#fbbf24" stroke="#fef3c7" stroke-width="2"/>
+    <polygon points="560,55 574,78 560,101 546,78" fill="#34d399" stroke="#d1fae5" stroke-width="1.8"/>
+  </g>
+</svg>

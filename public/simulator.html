@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirConsole Cloudflare Simulator — 1 Screen + 2 Controllers</title>
+  <link rel="stylesheet" href="/host-common.css" />
+  <script src="/i18n.js"></script>
+  <style>
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-0);
+    }
+
+    /* Pure Black AirConsole Simulator Header */
+    .sim-bar {
+      height: 56px;
+      min-height: 56px;
+      background: var(--nav-bg);
+      border-bottom: 1px solid #222225;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+    }
+
+    .sim-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 15.5px;
+      letter-spacing: -0.015em;
+      min-width: 0;
+    }
+
+    .sim-brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .sim-brand-link .ac-logo-mark {
+      width: 26px;
+      height: 26px;
+    }
+
+    .sim-status-pill {
+      background: #18181b;
+      border-color: #2a2a2c;
+      font-size: 11.5px;
+      padding: 4px 11px;
+      color: var(--text-2);
+      white-space: nowrap;
+    }
+
+    /* Authentic AirConsole Framed Room Code Badge */
+    .sim-code-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: #18181c;
+      border: 1.5px solid rgba(0, 132, 255, 0.55);
+      box-shadow: 0 0 16px rgba(0, 132, 255, 0.14);
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .sim-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(390px, 31vw, 464px);
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+      background: var(--bg-0);
+    }
+
+    .screen-shell {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 0;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+    }
+
+    .shell-head {
+      height: 38px;
+      min-height: 38px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #171719;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-1);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .shell-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .shell-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-right: 2px;
+    }
+
+    .shell-dots i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #333338;
+      display: block;
+    }
+
+    .shell-meta {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--blue-bright);
+      background: rgba(0, 132, 255, 0.12);
+      border: 1px solid rgba(0, 132, 255, 0.3);
+      padding: 2px 9px;
+      border-radius: 999px;
+      text-transform: none;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .screen-shell iframe {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      display: block;
+      background: #121212;
+    }
+
+    .controllers-col {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .phone-shell {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-1);
+      border: 2px solid #2b2b30;
+      border-radius: 18px;
+      overflow: hidden;
+      min-height: 0;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .phone-shell.phone-1 {
+      border-color: rgba(0, 153, 255, 0.35);
+    }
+
+    .phone-shell.phone-2 {
+      border-color: rgba(53, 194, 85, 0.35);
+    }
+
+    .phone-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .phone-dot.p1 {
+      background: var(--blue-bright);
+      box-shadow: 0 0 8px rgba(0, 153, 255, 0.7);
+    }
+
+    .phone-dot.p2 {
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(53, 194, 85, 0.7);
+    }
+
+    .phone-shell iframe {
+      flex: 1;
+      width: 100%;
+      border: 0;
+      display: block;
+      background: #121212;
+    }
+
+    .phone-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      background: #252529;
+      border: 1px solid #35353b;
+      color: var(--text-0);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .mini-btn:hover {
+      background: rgba(53, 194, 85, 0.18);
+      border-color: var(--green);
+      color: #ffffff;
+    }
+
+    .mini-btn.danger {
+      background: rgba(239, 68, 68, 0.12);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.38);
+    }
+
+    .mini-btn.danger:hover {
+      background: rgba(239, 68, 68, 0.24);
+      border-color: rgba(239, 68, 68, 0.65);
+      color: #ffffff;
+    }
+
+    @media (max-width: 1160px) {
+      .sim-status-pill {
+        display: none;
+      }
+    }
+
+    @media (max-width: 1024px) {
+      html, body {
+        overflow: auto;
+      }
+      .sim-bar {
+        height: auto;
+        padding: 10px 14px;
+        flex-wrap: wrap;
+      }
+      .sim-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(460px, 60vh) auto;
+      }
+      .controllers-col {
+        grid-template-rows: none;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      }
+      .phone-shell {
+        min-height: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="sim-bar">
+    <div class="sim-brand">
+      <a class="sim-brand-link" href="/">
+        <span class="ac-logo-mark">
+          <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="acSimLogoGrad" x1="6" y1="4" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#9cf21e"/>
+                <stop offset="55%" stop-color="#4ad648"/>
+                <stop offset="100%" stop-color="#2bb84c"/>
+              </linearGradient>
+            </defs>
+            <path d="M19.6 3.5C15.5 3.5 11.4 7.8 8.3 15.6C5.6 22.4 4.8 29.2 6.8 33.4C7.9 35.6 10.3 36.2 12.6 34.4C15.7 31.9 19.6 26.8 24.4 25.4C27.4 24.5 29.9 25.8 31.3 28.8C32.1 30.5 33.7 31.2 34.8 29.6C36.4 27.2 35.9 21.5 33.2 15.1C29.9 7.3 24.4 3.5 19.6 3.5ZM18.9 14.3C21.1 14.3 23.4 17.5 24.9 21.2C21.4 21.8 17.6 23.6 14.1 26.4C14.7 21.7 16.7 14.3 18.9 14.3Z" fill="url(#acSimLogoGrad)"/>
+          </svg>
+        </span>
+        <span data-i18n="sim.brand">AirConsole Workers Simulator</span>
+      </a>
+      <span class="pill sim-status-pill">
+        <span class="dot live"></span>
+        <span data-i18n="sim.badge_do">Durable Objects + SQLite</span>
+      </span>
+      <span class="sim-code-badge">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="6" width="20" height="12" rx="3" transform="rotate(-22 12 12)" fill="#35c255"/>
+          <path d="M8.5 13.5h3M10 12v3M14.5 10.5h.01M16.2 12h.01" stroke="#09180d" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span id="sim-room-pill">Room: creating…</span>
+      </span>
+    </div>
+
+    <div class="sim-controls">
+      <div id="lang-toggle"></div>
+      <a class="btn btn-sm" href="/" data-i18n="common.launcher">Launcher</a>
+      <a class="btn btn-sm" href="/screen" target="_blank" data-i18n="sim.standalone_screen">Standalone Screen</a>
+      <a class="btn btn-outline-green btn-sm" href="/controller" target="_blank" data-i18n="sim.extra_controller">Extra Controller</a>
+    </div>
+  </header>
+
+  <main class="sim-grid">
+    <section class="screen-shell">
+      <div class="shell-head">
+        <span class="shell-title">
+          <span class="shell-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span data-i18n="sim.screen_head">TV / PC Screen (Device #0 • GameRoomDO)</span>
+        </span>
+        <span class="shell-meta" id="sim-screen-meta">Initializing…</span>
+      </div>
+      <iframe id="sim-screen" allow="autoplay; fullscreen; microphone"></iframe>
+    </section>
+
+    <aside class="controllers-col">
+      <section class="phone-shell phone-1">
+        <div class="shell-head">
+          <span class="shell-title">
+            <span class="phone-dot p1"></span>
+            <span style="color:#60b5ff;" data-i18n="sim.phone1">Phone 1 — Nova</span>
+          </span>
+          <div class="phone-actions">
+            <button class="mini-btn danger" id="btn-dc-1" type="button" data-i18n="sim.disconnect">Disconnect</button>
+            <button class="mini-btn" id="btn-rc-1" type="button" data-i18n="sim.reconnect">Reconnect</button>
+          </div>
+        </div>
+        <iframe id="sim-ctrl-1" allow="autoplay; microphone"></iframe>
+      </section>
+
+      <section class="phone-shell phone-2">
+        <div class="shell-head">
+          <span class="shell-title">
+            <span class="phone-dot p2"></span>
+            <span style="color:#5ee079;" data-i18n="sim.phone2">Phone 2 — Vortex</span>
+          </span>
+          <div class="phone-actions">
+            <button class="mini-btn danger" id="btn-dc-2" type="button" data-i18n="sim.disconnect">Disconnect</button>
+            <button class="mini-btn" id="btn-rc-2" type="button" data-i18n="sim.reconnect">Reconnect</button>
+          </div>
+        </div>
+        <iframe id="sim-ctrl-2" allow="autoplay; microphone"></iframe>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const i18n = window.AC_I18N;
+
+    const simRoomPill = document.getElementById("sim-room-pill");
+    const simScreenMeta = document.getElementById("sim-screen-meta");
+    const screenFrame = document.getElementById("sim-screen");
+    const ctrl1Frame = document.getElementById("sim-ctrl-1");
+    const ctrl2Frame = document.getElementById("sim-ctrl-2");
+
+    let activeRoomCode = null;
+    let activeRawCode = null;
+    let lastPlayersState = null;
+    let lastGameId = null;
+
+    function renderSimMeta() {
+      i18n.applyDom(document);
+      document.title = i18n.t("sim.page_title");
+      simRoomPill.textContent = activeRoomCode
+        ? i18n.t("sim.room_label", { code: activeRoomCode })
+        : i18n.t("sim.room_creating");
+
+      if (lastPlayersState) {
+        const countKey =
+          lastPlayersState.count === 1
+            ? "sim.controllers_count_one"
+            : "sim.controllers_count_many";
+        const masterLabel = lastPlayersState.masterId
+          ? i18n.t("sim.master_tag", { id: lastPlayersState.masterId })
+          : "";
+        simScreenMeta.textContent =
+          i18n.t(countKey, { count: lastPlayersState.count }) + masterLabel;
+      } else if (lastGameId !== null) {
+        simScreenMeta.textContent = i18n.t("sim.game_label", {
+          name: lastGameId || i18n.t("sim.lobby_name"),
+        });
+      } else {
+        simScreenMeta.textContent = i18n.t("sim.initializing");
+      }
+    }
+
+    i18n.mountToggle(document.getElementById("lang-toggle"), (nextLang) => {
+      renderSimMeta();
+      const cmd = { hostCmd: "set_language", language: nextLang };
+      screenFrame.contentWindow?.postMessage(cmd, "*");
+      ctrl1Frame.contentWindow?.postMessage(cmd, "*");
+      ctrl2Frame.contentWindow?.postMessage(cmd, "*");
+    });
+
+    renderSimMeta();
+
+    const initLang = i18n.getLang();
+    // Room-first flow: Simulator always opens Screen in Room Lobby (never auto-launches a game)
+    const screenUrl = `/screen?embed=1&lang=${encodeURIComponent(initLang)}`;
+    screenFrame.src = screenUrl;
+
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || !data.hostEvent) return;
+
+      if (data.hostEvent === "room_created" && event.source === screenFrame.contentWindow) {
+        activeRoomCode = data.code;
+        activeRawCode = data.rawCode;
+        lastGameId = data.gameId || "";
+        renderSimMeta();
+
+        const lang = i18n.getLang();
+        ctrl1Frame.src = `/controller?embed=1&autojoin=1&lang=${encodeURIComponent(lang)}&code=${encodeURIComponent(data.rawCode)}&name=Nova&uid=sim-nova-01`;
+        setTimeout(() => {
+          ctrl2Frame.src = `/controller?embed=1&autojoin=1&lang=${encodeURIComponent(lang)}&code=${encodeURIComponent(data.rawCode)}&name=Vortex&uid=sim-vortex-02`;
+        }, 140);
+      } else if (data.hostEvent === "screen_players" && event.source === screenFrame.contentWindow) {
+        lastPlayersState = { count: data.count, masterId: data.masterId };
+        renderSimMeta();
+      } else if (data.hostEvent === "screen_game_changed" && event.source === screenFrame.contentWindow) {
+        lastPlayersState = null;
+        lastGameId = data.gameId || "";
+        renderSimMeta();
+      }
+    });
+
+    document.getElementById("btn-dc-1").addEventListener("click", () => {
+      ctrl1Frame.contentWindow?.postMessage({ hostCmd: "disconnect" }, "*");
+    });
+    document.getElementById("btn-rc-1").addEventListener("click", () => {
+      if (activeRawCode) {
+        ctrl1Frame.contentWindow?.postMessage({ hostCmd: "reconnect", code: activeRawCode }, "*");
+      }
+    });
+    document.getElementById("btn-dc-2").addEventListener("click", () => {
+      ctrl2Frame.contentWindow?.postMessage({ hostCmd: "disconnect" }, "*");
+    });
+    document.getElementById("btn-rc-2").addEventListener("click", () => {
+      if (activeRawCode) {
+        ctrl2Frame.contentWindow?.postMessage({ hostCmd: "reconnect", code: activeRawCode }, "*");
+      }
+    });
+  </script>
+</body>
+</html>

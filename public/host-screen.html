@@ -1,0 +1,4112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AirConsole Screen Host — Cloudflare Edge</title>
+  <link rel="stylesheet" href="/host-common.css" />
+  <script src="/i18n.js"></script>
+  <script src="/qr-svg.js"></script>
+  <script src="/avatar-studio.js"></script>
+  <script src="/party-fx.js"></script>
+  <script src="/winner-card.js"></script>
+  <script src="/gauntlet-studio.js"></script>
+  <style>
+    :root {
+      --ac-bar: #151921;
+      --ac-canvas: #181c23;
+      --ac-surface: #232730;
+      --ac-slate: #323c49;
+      --ac-slate-dark: #2a3340;
+      --ac-pill: #282f3a;
+      --ac-pill-hover: #343d4b;
+      --ac-border: rgba(255, 255, 255, 0.08);
+      --ac-blue-0: #006be0;
+      --ac-blue-1: #0080f8;
+      --ac-blue-2: #1290ff;
+      --ac-green: #35c255;
+      --ac-green-hover: #2eb34b;
+      --ac-lime: #7ed321;
+      --ac-text-0: #ffffff;
+      --ac-text-1: #dce3ec;
+      --ac-text-2: #9ba5b4;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--ac-canvas);
+      color: var(--ac-text-0);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Persistent AirConsole Top Bar (#host-bar)                              */
+    /* Matches screen.jpg (0 players) and screen_default/selected_1/2 (>=1P) */
+    /* --------------------------------------------------------------------- */
+    .host-bar {
+      height: 52px;
+      min-height: 52px;
+      background: var(--ac-bar);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 22px;
+      gap: 12px;
+      z-index: 30;
+      transition: box-shadow 0.3s ease;
+      flex-shrink: 0;
+    }
+
+    body.is-embed .host-bar {
+      height: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      gap: 8px;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    body.is-embed .bar-group {
+      gap: 6px;
+    }
+
+    .bar-right {
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+
+    .ac-brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: #ffffff;
+      padding: 4px 6px 4px 0;
+      border-radius: 8px;
+      transition: opacity 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .ac-brand-link:hover {
+      opacity: 0.88;
+    }
+
+    .ac-brand-svg {
+      width: 26px;
+      height: 26px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .ac-wordmark {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      line-height: 1;
+    }
+
+    .ac-embed-brand {
+      display: none;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    body.is-embed .ac-embed-brand {
+      display: inline-flex;
+    }
+
+    body.is-embed .ac-embed-brand .ac-brand-svg {
+      width: 21px;
+      height: 21px;
+    }
+
+    body.is-embed .ac-embed-brand .ac-wordmark {
+      font-size: 15px;
+    }
+
+    /* Top-bar Connected Circular Player Avatars (#players-strip + #lobby-players-list) */
+    .players-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 260px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .players-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    body.state-empty .players-strip {
+      display: none;
+    }
+
+    .lobby-players-list {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .lobby-player-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .topbar-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 0 0 2px rgba(255, 255, 255, 0.2);
+      line-height: 1;
+      user-select: none;
+    }
+
+    .lobby-player-pill.master .topbar-avatar {
+      box-shadow: 0 2px 10px rgba(126, 211, 33, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.32);
+    }
+
+    body.is-embed .topbar-avatar {
+      width: 24px;
+      height: 24px;
+      font-size: 11.5px;
+    }
+
+    /* Top-bar AirConsole Slate Buttons (#btn-qr "Add more phones", #btn-fullscreen, etc.) */
+    .ac-bar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 7px;
+      border: 1px solid var(--ac-border);
+      background: var(--ac-pill);
+      color: #f3f6fa;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .ac-bar-btn:hover:not(:disabled) {
+      background: var(--ac-pill-hover);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    .ac-bar-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .ac-bar-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .ac-bar-btn.icon-only {
+      width: 34px;
+      padding: 0;
+    }
+
+    .ac-bar-btn.gold-cta {
+      background: linear-gradient(135deg, #facc15, #f97316);
+      color: #160c00;
+      border-color: transparent;
+      font-weight: 800;
+    }
+
+    .gauntlet-round-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      background: rgba(250, 204, 21, 0.16);
+      border: 1.5px solid rgba(250, 204, 21, 0.55);
+      color: #fef08a;
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .kiosk-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      width: min(470px, 92%);
+      padding: 22px 24px;
+      border-radius: 24px;
+      background: rgba(11, 16, 30, 0.88);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42);
+    }
+    .kiosk-panel.visible { display: flex; }
+    .kiosk-venue-title { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: -0.02em; }
+    .kiosk-wifi-pill {
+      display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+      padding: 5px 12px; border-radius: 999px; background: rgba(53, 194, 85, 0.2);
+      border: 1px solid rgba(53, 194, 85, 0.55); color: #bbf7d0; font-size: 13px; font-weight: 800;
+    }
+    .kiosk-lb-list { display: flex; flex-direction: column; gap: 7px; max-height: 290px; overflow-y: auto; }
+    .kiosk-lb-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.08);
+      font-size: 13.5px; font-weight: 800;
+    }
+    .kiosk-lb-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .kiosk-lb-score { color: #fde047; white-space: nowrap; }
+
+    body.is-embed .ac-bar-btn {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 11.5px;
+      border-radius: 6px;
+      gap: 5px;
+    }
+
+    body.is-embed .ac-bar-btn.icon-only {
+      width: 28px;
+      padding: 0;
+    }
+
+    body.in-game .bar-right { gap: 6px; }
+    body.in-game .ac-bar-btn { padding: 0 9px; font-size: 12px; gap: 5px; }
+    body.in-game #btn-qr-label { display: none; }
+    body.in-game .game-select { max-width: 152px; }
+
+    /* Hide Add more phones while 0 players (full QR is already on screen.jpg) */
+    body.state-empty #btn-qr {
+      display: none;
+    }
+
+    /* Hide in-game-only controls while in Lobby/Store so top bar matches real TV photos 1:1 */
+    body:not(.in-game) #game-select,
+    body:not(.in-game) #btn-pause,
+    body:not(.in-game) #btn-back-lobby,
+    body:not(.in-game) .in-game-divider {
+      display: none !important;
+    }
+
+    .ac-btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--ac-green);
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(53, 194, 85, 0.34);
+      transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .ac-btn-primary:hover:not(:disabled) {
+      background: var(--ac-green-hover);
+      box-shadow: 0 6px 20px rgba(53, 194, 85, 0.44);
+      transform: translateY(-1px);
+    }
+
+    .ac-btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    body.is-embed .ac-btn-primary {
+      padding: 7px 16px;
+      font-size: 12px;
+    }
+
+    /* Top-bar AirConsole Framed Room Code Pill */
+    .room-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 34px;
+      background: var(--ac-pill);
+      border: 1px solid var(--ac-border);
+      padding: 0 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .room-badge:hover {
+      background: var(--ac-pill-hover);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+
+    body.is-embed .room-badge {
+      height: 28px;
+      padding: 0 9px;
+      gap: 5px;
+      border-radius: 6px;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #71717a;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot.live {
+      background: var(--ac-green);
+      box-shadow: 0 0 6px rgba(53, 194, 85, 0.85);
+    }
+
+    .dot.warn { background: #fbbf24; }
+    .dot.err { background: #ef4444; }
+
+    .ticket-icon-sm {
+      width: 17px;
+      height: 17px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    body.is-embed .ticket-icon-sm {
+      width: 14px;
+      height: 14px;
+    }
+
+    .room-code {
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+    }
+
+    body.is-embed .room-code {
+      font-size: 13px;
+    }
+
+    .bar-divider {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    /* Top-bar Language Toggle (compact, clean) */
+    .lang-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: var(--ac-pill);
+      border: 1px solid var(--ac-border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+      height: 34px;
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: #9ba5b4;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 0 8px;
+      height: 28px;
+      border-radius: 5px;
+      cursor: pointer;
+      line-height: 1;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .lang-btn:hover { color: #ffffff; }
+    .lang-btn.active { background: var(--ac-green); color: #ffffff; }
+
+    body.is-embed .lang-toggle {
+      height: 28px;
+      border-radius: 6px;
+    }
+
+    body.is-embed .lang-btn {
+      height: 22px;
+      font-size: 10px;
+      padding: 0 6px;
+    }
+
+    /* Top-bar Game Select Dropdown (shown in-game) */
+    .game-select {
+      height: 34px;
+      background: var(--ac-pill);
+      border: 1px solid var(--ac-border);
+      border-radius: 7px;
+      padding: 0 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #ffffff;
+      outline: none;
+      cursor: pointer;
+      max-width: 196px;
+    }
+
+    .game-select:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    body.is-embed .game-select {
+      height: 28px;
+      padding: 0 8px;
+      font-size: 11.5px;
+      max-width: 160px;
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Main Stage & Overlay Container                                         */
+    /* --------------------------------------------------------------------- */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      background: var(--ac-canvas);
+      overflow: hidden;
+    }
+
+    #game-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000000;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      background: var(--ac-canvas);
+      overflow: hidden;
+      z-index: 15;
+    }
+
+    .overlay.visible {
+      display: flex;
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* STATE 0 — 0 Players Connected (screen.jpg 1:1)                         */
+    /* Full-height edge-to-edge 50/50 Split Pane                              */
+    /* --------------------------------------------------------------------- */
+    .lobby-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+
+    body.state-store .lobby-split {
+      display: none;
+    }
+
+    /* LEFT PANE: Vibrant AirConsole Electric Sky Blue (#0084ff) */
+    .lobby-pane-left {
+      position: relative;
+      background: linear-gradient(155deg, #008cff 0%, #007ef2 52%, #006be0 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 40px;
+      color: #ffffff;
+      overflow: hidden;
+    }
+
+    body.is-embed .lobby-pane-left {
+      padding: 20px 22px;
+    }
+
+    .ac-pairing-scene {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 32px;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    body.is-embed .ac-pairing-scene {
+      gap: 18px;
+      max-width: 360px;
+    }
+
+    .ac-tv-mockup {
+      width: min(468px, 92%);
+      border-radius: 5px;
+      overflow: hidden;
+      background: #0c1017;
+      box-shadow: 0 22px 48px rgba(0, 26, 86, 0.42), 0 4px 12px rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    body.is-embed .ac-tv-mockup {
+      width: min(300px, 92%);
+    }
+
+    .ac-tv-chrome {
+      height: 10px;
+      background: #141820;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 7px;
+    }
+
+    .ac-tv-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+    }
+
+    .ac-tv-screen-svg {
+      width: 100%;
+      display: block;
+    }
+
+    .ac-phones-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 44px;
+      width: 100%;
+    }
+
+    body.is-embed .ac-phones-row {
+      gap: 18px;
+    }
+
+    .ac-phone-device {
+      width: 186px;
+      height: 86px;
+      border-radius: 13px;
+      background: #11151d;
+      padding: 5px 8px;
+      box-shadow: 0 14px 28px rgba(0, 24, 82, 0.38);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    body.is-embed .ac-phone-device {
+      width: 126px;
+      height: 60px;
+      border-radius: 10px;
+      padding: 4px 6px;
+    }
+
+    .ac-phone-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 7px;
+      overflow: hidden;
+      display: block;
+    }
+
+    .ac-scene-caption {
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      text-align: center;
+      text-shadow: 0 1px 8px rgba(0, 28, 92, 0.28);
+      margin-top: 4px;
+    }
+
+    body.is-embed .ac-scene-caption {
+      font-size: 14px;
+      margin-top: 0;
+    }
+
+    /* RIGHT PANE: Authentic AirConsole Charcoal (#23262e) */
+    .lobby-pane-right {
+      background: linear-gradient(180deg, #252932 0%, #20232b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 36px 48px;
+      gap: 18px;
+    }
+
+    body.is-embed .lobby-pane-right {
+      padding: 18px 24px;
+      gap: 11px;
+    }
+
+    #lobby-heading {
+      margin: 0;
+      font-size: clamp(28px, 2.55vw, 38px);
+      font-weight: 800;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      max-width: 440px;
+    }
+
+    body.is-embed #lobby-heading {
+      font-size: clamp(18px, 2vw, 24px);
+    }
+
+    #lobby-sub {
+      margin: 0;
+      color: #e2e8f0;
+      font-size: clamp(14.5px, 1.15vw, 17px);
+      font-weight: 500;
+      line-height: 1.45;
+      max-width: 430px;
+      word-break: break-word;
+    }
+
+    body.is-embed #lobby-sub {
+      font-size: 12.5px;
+      line-height: 1.38;
+    }
+
+    .ac-green-link {
+      color: #46e069;
+      font-weight: 700;
+    }
+
+    /* Iconic Blue-Bordered Black Code Pill (screen.jpg 1:1) */
+    .ac-code-box {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #13161e;
+      border: 2.5px solid #0088ff;
+      border-radius: 12px;
+      padding: 10px 26px;
+      margin: 4px 0 2px;
+      box-shadow: 0 0 22px rgba(0, 136, 255, 0.22), 0 8px 24px rgba(0, 0, 0, 0.36);
+    }
+
+    body.is-embed .ac-code-box {
+      padding: 7px 18px;
+      gap: 10px;
+      border-radius: 10px;
+    }
+
+    .ticket-icon-lg {
+      width: 28px;
+      height: 28px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    body.is-embed .ticket-icon-lg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .lobby-code-big {
+      font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(28px, 2.5vw, 38px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      line-height: 1.05;
+      white-space: nowrap;
+    }
+
+    body.is-embed .lobby-code-big {
+      font-size: clamp(20px, 2.1vw, 26px);
+    }
+
+    .ac-qr-caption {
+      font-size: 15.5px;
+      font-weight: 600;
+      color: #e5e9f0;
+      margin-top: 4px;
+    }
+
+    body.is-embed .ac-qr-caption {
+      font-size: 12px;
+      margin-top: 0;
+    }
+
+    /* Crisp White-Framed QR + Green Center Badge OUTSIDE #lobby-qr */
+    .qr-frame-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+    }
+
+    .qr-frame {
+      background: #ffffff;
+      padding: 14px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      line-height: 0;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+    }
+
+    body.is-embed .qr-frame {
+      padding: 9px;
+      border-radius: 12px;
+    }
+
+    .qr-frame svg {
+      display: block;
+      width: 204px;
+      height: 204px;
+    }
+
+    body.is-embed .qr-frame svg {
+      width: 126px;
+      height: 126px;
+    }
+
+    .qr-frame.lg svg {
+      width: 210px;
+      height: 210px;
+    }
+
+    .qr-center-badge {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: #ffffff;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+      pointer-events: none;
+    }
+
+    .qr-center-badge svg {
+      width: 25px;
+      height: 25px;
+      display: block;
+    }
+
+    body.is-embed .qr-center-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+    }
+
+    body.is-embed .qr-center-badge svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    .btn-copy-subtle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-top: 2px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-copy-subtle:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.26);
+      color: #ffffff;
+    }
+
+    body.is-embed .btn-copy-subtle {
+      padding: 5px 12px;
+      font-size: 11px;
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* STATES 1 & 2 — Full-Screen AirConsole TV Store (#store-view)           */
+    /* Matches screen_default.jpg (featured) & screen_selected_1/2 (browse)  */
+    /* --------------------------------------------------------------------- */
+    .store-view {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      flex: 1;
+      min-height: 0;
+      background: var(--ac-canvas);
+      position: relative;
+      overflow: hidden;
+    }
+
+    body.state-store .store-view {
+      display: flex;
+    }
+
+    /* STATE 1: Featured Game Full-Bleed Hero Banner (screen_default.jpg 1:1) */
+    .store-featured {
+      position: relative;
+      flex: 0 0 71%;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      background: #141820;
+    }
+
+    body.is-embed .store-featured {
+      flex: 0 0 67%;
+    }
+
+    .store-view[data-store-view="browse"] .store-featured {
+      display: none;
+    }
+
+    .featured-bg-wrap {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .featured-bg-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 64% 48%;
+      display: block;
+      transform: scale(1.02);
+      transition: opacity 0.3s ease;
+    }
+
+    .featured-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background:
+        linear-gradient(
+          90deg,
+          #181c23 0%,
+          rgba(24, 28, 35, 0.94) 26%,
+          rgba(24, 28, 35, 0.62) 48%,
+          rgba(24, 28, 35, 0.16) 76%,
+          rgba(18, 20, 26, 0.14) 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(21, 25, 33, 0.25) 0%,
+          rgba(24, 28, 35, 0) 28%,
+          rgba(24, 28, 35, 0.32) 74%,
+          #181c23 100%
+        );
+      pointer-events: none;
+    }
+
+    .featured-content {
+      position: relative;
+      z-index: 2;
+      padding: 0 48px 34px;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    body.is-embed .featured-content {
+      padding: 0 26px 20px;
+      max-width: 520px;
+    }
+
+    .featured-eyebrow {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.88);
+      margin-bottom: 6px;
+    }
+
+    body.is-embed .featured-eyebrow {
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+
+    .featured-title {
+      margin: 0;
+      font-size: clamp(30px, 3.2vw, 48px);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -0.02em;
+      line-height: 1.04;
+      color: #ffffff;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    body.is-embed .featured-title {
+      font-size: clamp(22px, 2.7vw, 32px);
+    }
+
+    .game-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 10px;
+      color: #ffffff;
+    }
+
+    body.is-embed .game-meta-row {
+      gap: 10px;
+      margin-top: 7px;
+    }
+
+    .game-stars {
+      font-size: 15px;
+      letter-spacing: 2px;
+      color: #ffffff;
+      line-height: 1;
+    }
+
+    body.is-embed .game-stars {
+      font-size: 12.5px;
+    }
+
+    .game-players-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    body.is-embed .game-players-meta {
+      font-size: 12px;
+    }
+
+    /* Iconic Crisp Bright White "▶ Play now" Button (screen_default.jpg 1:1) */
+    .btn-featured-play {
+      margin-top: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #ffffff;
+      color: #161b24;
+      border: 0;
+      border-radius: 10px;
+      padding: 13px 34px;
+      min-width: 176px;
+      font-size: 16.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42), 0 0 0 3px rgba(255, 255, 255, 0.26);
+      transition: transform 0.14s ease, box-shadow 0.18s ease, background 0.14s ease;
+    }
+
+    .btn-featured-play:hover {
+      transform: scale(1.03);
+      background: #f8fafc;
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(255, 255, 255, 0.44);
+    }
+
+    .btn-featured-play:active {
+      transform: scale(0.99);
+    }
+
+    body.is-embed .btn-featured-play {
+      margin-top: 12px;
+      padding: 9px 24px;
+      min-width: 142px;
+      font-size: 14px;
+      border-radius: 8px;
+    }
+
+    /* STATE 2: 50/50 Rounded Selected Preview Card (screen_selected_1/2.jpg 1:1) */
+    .store-detail {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      margin: 14px 46px 0;
+      height: 45%;
+      min-height: 248px;
+      flex-shrink: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--ac-slate);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
+    }
+
+    .store-view[data-store-view="browse"] .store-detail {
+      display: grid;
+    }
+
+    body.is-embed .store-detail {
+      margin: 10px 24px 0;
+      height: 42%;
+      min-height: 168px;
+      border-radius: 13px;
+    }
+
+    .detail-left {
+      background: linear-gradient(145deg, #35404f 0%, #2d3744 100%);
+      padding: 36px 40px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    body.is-embed .detail-left {
+      padding: 18px 22px 16px;
+    }
+
+    .detail-title {
+      margin: 0;
+      font-size: clamp(24px, 2.5vw, 36px);
+      font-weight: 800;
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    body.is-embed .detail-title {
+      font-size: clamp(18px, 2vw, 24px);
+    }
+
+    .detail-fav-badge {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(244, 63, 94, 0.2);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .detail-fav-badge.visible {
+      display: inline-flex;
+    }
+
+    .detail-desc {
+      margin: 18px 0 0;
+      font-size: 15.5px;
+      line-height: 1.5;
+      color: #dbe3ee;
+      max-width: 44ch;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    body.is-embed .detail-desc {
+      margin-top: 10px;
+      font-size: 12.5px;
+      line-height: 1.4;
+      -webkit-line-clamp: 3;
+    }
+
+    .btn-detail-play {
+      margin-top: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 20px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-detail-play:hover:not(:disabled) {
+      background: #ffffff;
+      color: #161b24;
+      transform: translateY(-1px);
+    }
+
+    .btn-detail-play:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    body.is-embed .btn-detail-play {
+      padding: 6px 14px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    .detail-right {
+      position: relative;
+      background: #141820;
+      overflow: hidden;
+    }
+
+    .detail-bg-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+      transition: opacity 0.22s ease;
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Shelves Area: Hot & Free + Favorites & Recently Played                 */
+    /* --------------------------------------------------------------------- */
+    .store-shelves {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: 16px;
+    }
+
+    .store-view[data-store-view="featured"] .store-shelves {
+      padding-top: 8px;
+    }
+
+    .store-view[data-store-view="browse"] .store-shelves {
+      padding-top: 22px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .store-shelves::-webkit-scrollbar {
+      display: none;
+    }
+
+    body.is-embed .store-shelves {
+      padding-top: 10px;
+    }
+
+    .shelf-section {
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+
+    .shelf-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 46px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f3f6fa;
+      line-height: 1.2;
+      flex-wrap: wrap;
+    }
+
+    .shelf-header-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .shelf-header-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .shelf-pos-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #dce3ec;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tv-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 210px;
+    }
+
+    .tv-search-icon {
+      position: absolute;
+      left: 10px;
+      color: #9ba5b4;
+      pointer-events: none;
+      display: grid;
+      place-items: center;
+    }
+
+    #tv-store-search {
+      width: 100%;
+      height: 30px;
+      padding: 0 26px 0 30px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(15, 19, 27, 0.85);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #tv-store-search::placeholder {
+      color: #828e9e;
+    }
+
+    #tv-store-search:focus {
+      border-color: var(--ac-green);
+      box-shadow: 0 0 0 2.5px rgba(53, 194, 85, 0.24);
+    }
+
+    #tv-store-search::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .tv-search-clear {
+      position: absolute;
+      right: 6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 0;
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      display: none;
+      place-items: center;
+      padding: 0;
+    }
+
+    .tv-search-clear.visible {
+      display: grid;
+    }
+
+    .shelf-scroll-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: var(--ac-pill);
+      color: #ffffff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .shelf-scroll-btn:hover:not(:disabled) {
+      background: var(--ac-pill-hover);
+      border-color: rgba(255, 255, 255, 0.36);
+      transform: scale(1.06);
+    }
+
+    .shelf-scroll-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .shelf-scroll-btn:disabled {
+      opacity: 0.34;
+      cursor: default;
+    }
+
+    /* TV Store Category Filter Strip (clickable + D-Pad navigable) */
+    .tv-cat-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 46px 2px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+
+    .tv-cat-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      background: var(--ac-pill);
+      color: #dce3ec;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .cat-chip:hover {
+      background: var(--ac-pill-hover);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: #ffffff;
+    }
+
+    .cat-chip.active {
+      background: var(--ac-green);
+      border-color: var(--ac-green);
+      color: #08180c;
+      box-shadow: 0 4px 14px rgba(53, 194, 85, 0.32);
+    }
+
+    .cat-chip.is-focused {
+      transform: scale(1.07);
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2.5px rgba(255, 255, 255, 0.85), 0 8px 20px rgba(0, 0, 0, 0.45);
+      z-index: 2;
+    }
+
+    .cat-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .cat-chip.active .cat-count {
+      background: rgba(8, 24, 12, 0.22);
+      color: #08180c;
+    }
+
+    .tile-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 10px;
+      background:
+        radial-gradient(circle at 26% 24%, color-mix(in srgb, var(--tile-accent, #35c255) 52%, transparent), transparent 64%),
+        linear-gradient(145deg, #27303f 0%, #171c25 100%);
+      color: #ffffff;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .lobby-game.img-fallback-active .tile-fallback,
+    .fav-game-tile.img-fallback-active .tile-fallback {
+      display: flex;
+    }
+
+    .tile-fallback-mono {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      opacity: 0.92;
+    }
+
+    .tile-fallback-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.84);
+      line-height: 1.2;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .shelf-empty-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 18px 22px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px dashed rgba(255, 255, 255, 0.18);
+      color: #cbd5e1;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    body.is-embed .shelf-header {
+      padding: 0 24px;
+      font-size: 14px;
+      gap: 8px;
+    }
+
+    body.is-embed .tv-cat-bar {
+      padding: 7px 24px 2px;
+      gap: 6px;
+    }
+
+    body.is-embed .cat-chip {
+      height: 26px;
+      padding: 0 10px;
+      font-size: 11px;
+    }
+
+    body.is-embed .tv-search-wrap {
+      width: 150px;
+    }
+
+    body.is-embed #tv-store-search {
+      height: 25px;
+      font-size: 11px;
+      padding: 0 22px 0 26px;
+    }
+
+    body.is-embed .shelf-scroll-btn {
+      width: 24px;
+      height: 24px;
+    }
+
+    body.is-embed .shelf-pos-pill {
+      font-size: 10.5px;
+      padding: 2px 8px;
+    }
+
+    .shelf-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      color: #f3f6fa;
+      display: block;
+    }
+
+    body.is-embed .shelf-icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .shelf-row {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 24px;
+      padding: 20px 46px 20px;
+      overflow-x: auto;
+      overflow-y: visible;
+      scrollbar-width: none;
+    }
+
+    .shelf-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    body.is-embed .shelf-row {
+      gap: 18px;
+      padding: 15px 24px 15px;
+    }
+
+    .store-view[data-store-view="featured"] .shelf-row {
+      padding-top: 14px;
+      padding-bottom: 12px;
+    }
+
+    /* Pure-Image Rounded-Square Game Tile (NO icon box, NO text box below!) */
+    .lobby-game,
+    .fav-game-tile {
+      position: relative;
+      flex: 0 0 144px;
+      width: 144px;
+      height: 144px;
+      padding: 0;
+      border: 0;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #242a35;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.44);
+      transform-origin: center center;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, opacity 0.18s ease;
+    }
+
+    body.is-embed .lobby-game,
+    body.is-embed .fav-game-tile {
+      flex: 0 0 104px;
+      width: 104px;
+      height: 104px;
+      border-radius: 13px;
+    }
+
+    .tile-art {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 62% 50%;
+      display: block;
+      pointer-events: none;
+    }
+
+    .lobby-game:hover:not(:disabled),
+    .fav-game-tile:hover:not(:disabled) {
+      transform: scale(1.06);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.56), 0 0 0 2px rgba(255, 255, 255, 0.65);
+      z-index: 3;
+    }
+
+    /* Enlarged Active Tile matching HOT DOGS! / MUCHO MUSCLE in screen_selected_1/2.jpg */
+    .lobby-game.is-focused,
+    .fav-game-tile.is-focused {
+      transform: scale(1.12);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), 0 0 0 2.5px rgba(255, 255, 255, 0.84);
+      z-index: 4;
+    }
+
+    .lobby-game:disabled,
+    .fav-game-tile:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .tile-lock-badge {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 8px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(15, 18, 24, 0.86);
+      color: #e2e8f0;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #favorites-section {
+      margin-top: 6px;
+    }
+
+    .store-view[data-store-view="featured"] #favorites-section {
+      display: none;
+    }
+
+    body.is-embed #favorites-section {
+      margin-top: 2px;
+    }
+
+    /* Subtle floating error / feedback toast inside TV Store */
+    .lobby-error {
+      display: none;
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 22;
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+
+    .lobby-error.visible {
+      display: block;
+    }
+
+    .store-toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 21;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(24, 28, 36, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .store-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* QR Popover ("Add more phones") & Pause Overlay                         */
+    /* --------------------------------------------------------------------- */
+    .qr-popover {
+      position: absolute;
+      top: 14px;
+      right: 22px;
+      width: 320px;
+      background: #1f232c;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+      z-index: 25;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 12px;
+    }
+
+    .qr-popover.visible {
+      display: flex;
+    }
+
+    .qr-popover-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ac-green);
+    }
+
+    .qr-url-chip {
+      width: 100%;
+      font-family: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+      font-size: 12px;
+      color: var(--ac-text-1);
+      background: #14171e;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      padding: 7px 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .pause-banner {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(12, 14, 18, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+
+    .pause-banner.visible {
+      display: flex;
+    }
+
+    .pause-box {
+      background: #232730;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 34px 44px;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .pause-box h2 {
+      font-size: 26px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .pause-box p {
+      font-size: 14.5px;
+      color: var(--ac-text-2);
+    }
+
+    .pause-box {
+      max-width: min(560px, 92vw);
+    }
+
+    .pause-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .pause-actions .ac-bar-btn {
+      height: 40px;
+      padding: 0 18px;
+      font-size: 13.5px;
+      border-radius: 999px;
+    }
+
+    .pause-source {
+      margin: 14px 0 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #fde68a;
+      min-height: 1em;
+    }
+
+    .pause-source:empty {
+      display: none;
+    }
+
+    @media (max-width: 760px) {
+      .lobby-split, body.is-embed .lobby-split {
+        grid-template-columns: 1fr;
+        overflow-y: auto;
+      }
+      .store-detail, body.is-embed .store-detail {
+        grid-template-columns: 1fr;
+        margin: 10px 16px 0;
+      }
+      .detail-right {
+        min-height: 140px;
+      }
+      .featured-content {
+        padding: 0 20px 20px;
+      }
+      .shelf-header {
+        padding: 0 20px;
+      }
+      .tv-cat-bar {
+        padding: 8px 20px 2px;
+      }
+      .tv-search-wrap {
+        width: 160px;
+      }
+      .shelf-row {
+        padding: 10px 20px 14px;
+      }
+    }
+  </style>
+</head>
+<body class="state-empty">
+  <div class="host-bar" id="host-bar">
+    <div class="bar-group">
+      <a class="ac-brand-link" href="/" id="home-link" data-i18n-title="common.home" title="Home">
+        <svg class="ac-brand-svg" viewBox="0 0 36 36" aria-hidden="true">
+          <defs>
+            <linearGradient id="acLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#8be82e"/>
+              <stop offset="100%" stop-color="#2dbf52"/>
+            </linearGradient>
+          </defs>
+          <path d="M18 3C11.8 3 6.2 14.4 5.4 25.4c-.3 4.1 2.7 6.8 6.4 5.6 2.8-.9 5.5-2.6 8.3-4.6 3.5-2.5 6.8-4.7 9.4-3.7 1.3.5 1.8 1.5 1.5 3.1.9-1.2 1.4-2.8 1.4-4.7C32.4 13.6 25.5 3 18 3zm-1.1 19.8c-2.6 1.8-5.1 3.2-6.8 3.6.7-7.1 4.1-14.4 7.7-14.4 2.7 0 5.3 3.7 6.8 8.2-2.6-.1-5.2 1-7.7 2.6z" fill="url(#acLogoGrad)"/>
+        </svg>
+        <span class="ac-wordmark">AirConsole</span>
+      </a>
+
+      <span class="ac-embed-brand" aria-hidden="true">
+        <svg class="ac-brand-svg" viewBox="0 0 36 36">
+          <defs>
+            <linearGradient id="acLogoGradEmbed" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#8be82e"/>
+              <stop offset="100%" stop-color="#2dbf52"/>
+            </linearGradient>
+          </defs>
+          <path d="M18 3C11.8 3 6.2 14.4 5.4 25.4c-.3 4.1 2.7 6.8 6.4 5.6 2.8-.9 5.5-2.6 8.3-4.6 3.5-2.5 6.8-4.7 9.4-3.7 1.3.5 1.8 1.5 1.5 3.1.9-1.2 1.4-2.8 1.4-4.7C32.4 13.6 25.5 3 18 3zm-1.1 19.8c-2.6 1.8-5.1 3.2-6.8 3.6.7-7.1 4.1-14.4 7.7-14.4 2.7 0 5.3 3.7 6.8 8.2-2.6-.1-5.2 1-7.7 2.6z" fill="url(#acLogoGradEmbed)"/>
+        </svg>
+        <span class="ac-wordmark">AirConsole</span>
+      </span>
+    </div>
+
+    <div class="bar-group bar-right">
+      <div class="players-strip" id="players-strip">
+        <div class="lobby-players-list" id="lobby-players-list"></div>
+      </div>
+
+      <button class="ac-bar-btn" id="btn-qr" type="button" data-i18n-title="screen.qr_title" title="Add more phones">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ea8ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="2.5"/>
+          <line x1="12" y1="8.5" x2="12" y2="14.5"/>
+          <line x1="9" y1="11.5" x2="15" y2="11.5"/>
+        </svg>
+        <span id="btn-qr-label">Add more phones</span>
+      </button>
+
+      <div class="room-badge" id="room-badge" data-i18n-title="screen.room_badge_title" title="Click to show/hide QR code pairing overlay">
+        <span class="dot" id="ws-dot"></span>
+        <svg class="ticket-icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <g transform="rotate(-45 12 12)">
+            <rect x="2.5" y="7" width="19" height="10" rx="2.5" fill="#35c255"/>
+            <line x1="8" y1="12" x2="11" y2="12" stroke="#151921" stroke-width="1.8" stroke-linecap="round"/>
+            <circle cx="15" cy="10.6" r="1.1" fill="#151921"/>
+            <circle cx="15" cy="13.4" r="1.1" fill="#151921"/>
+          </g>
+        </svg>
+        <span class="sr-only" data-i18n="screen.code_label">CODE</span>
+        <span class="room-code" id="room-code">--- ---</span>
+      </div>
+
+      <span class="bar-divider in-game-divider" aria-hidden="true"></span>
+
+      <button class="ac-bar-btn" id="btn-party-gauntlet" type="button" style="display:none;">🏆 Gauntlet</button>
+      <button class="ac-bar-btn" id="btn-party-vote" type="button" style="display:none;">🗳️ Vote</button>
+      <button class="ac-bar-btn" id="btn-party-wheel" type="button" style="display:none;">🎡 Wheel</button>
+      <span class="gauntlet-round-pill" id="gauntlet-round-badge"></span>
+      <button class="ac-bar-btn gold-cta" id="btn-gauntlet-end-round" type="button" style="display:none;">🏁 End Round</button>
+      <button class="ac-bar-btn" id="btn-back-lobby" type="button" style="display:none;" data-i18n="screen.back_to_lobby">Room Lobby</button>
+      <select class="game-select" id="game-select" disabled data-i18n-title="screen.switch_game_title" title="Switch Game"></select>
+      <button class="ac-bar-btn" id="btn-party-chaos" type="button" style="display:none;">🎭 Chaos: ON</button>
+      <button class="ac-bar-btn" id="btn-party-rotate" type="button" style="display:none;">🔄 Rotate</button>
+      <button class="ac-bar-btn" id="btn-pause" type="button" disabled data-i18n="screen.pause">Pause</button>
+
+      <div id="lang-toggle"></div>
+
+      <button class="ac-bar-btn icon-only" id="btn-fullscreen" type="button" data-i18n-title="screen.fullscreen" title="Fullscreen">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="4 9 4 4 9 4"/>
+          <polyline points="15 4 20 4 20 9"/>
+          <polyline points="20 15 20 20 15 20"/>
+          <polyline points="9 20 4 20 4 15"/>
+        </svg>
+        <span class="sr-only" data-i18n="screen.fullscreen">Fullscreen</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <iframe id="game-frame" allow="autoplay; fullscreen; microphone"></iframe>
+
+    <!-- Compact QR Pairing Popover ("Add more phones") -->
+    <div class="qr-popover" id="qr-popover" aria-label="Phone QR Code Pairing">
+      <div class="qr-popover-head">
+        <span data-i18n="screen.qr_popover_title">Scan to Join Room</span>
+        <button class="ac-bar-btn" id="btn-close-qr" type="button" style="height:26px;padding:0 8px;font-size:12px;">✕</button>
+      </div>
+      <div class="qr-frame-wrap">
+        <div class="qr-frame lg" id="popover-qr"></div>
+        <div class="qr-center-badge" aria-hidden="true">
+          <svg viewBox="0 0 36 36">
+            <path d="M18 3C11.8 3 6.2 14.4 5.4 25.4c-.3 4.1 2.7 6.8 6.4 5.6 2.8-.9 5.5-2.6 8.3-4.6 3.5-2.5 6.8-4.7 9.4-3.7 1.3.5 1.8 1.5 1.5 3.1.9-1.2 1.4-2.8 1.4-4.7C32.4 13.6 25.5 3 18 3zm-1.1 19.8c-2.6 1.8-5.1 3.2-6.8 3.6.7-7.1 4.1-14.4 7.7-14.4 2.7 0 5.3 3.7 6.8 8.2-2.6-.1-5.2 1-7.7 2.6z" fill="#35c255"/>
+          </svg>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--ac-text-2);display:flex;align-items:center;gap:8px;">
+        <span data-i18n="screen.room_code_label">Room Code:</span>
+        <span class="room-code" id="popover-code" style="font-size:17px;">--- ---</span>
+      </div>
+      <div class="qr-url-chip" id="popover-url" data-i18n="screen.allocating_room">Allocating room…</div>
+      <button class="ac-btn-primary" id="btn-copy-join" type="button" style="width:100%;" data-i18n="screen.copy_join_link">Copy Controller Join Link</button>
+    </div>
+
+    <!-- AirConsole 3-State Lobby & TV Store Overlay -->
+    <div class="overlay visible" id="lobby-overlay">
+      <div class="lobby-error" id="lobby-error"></div>
+      <div class="store-toast" id="store-toast"></div>
+
+      <!-- STATE 0: 0 Players Connected — 50/50 Sky Blue & Charcoal Split (screen.jpg 1:1) -->
+      <div class="lobby-split" id="lobby-split">
+        <div class="lobby-pane-left">
+          <div class="ac-pairing-scene" aria-hidden="true">
+            <div class="ac-tv-mockup">
+              <div class="ac-tv-chrome">
+                <span class="ac-tv-dot"></span>
+                <span class="ac-tv-dot"></span>
+                <span class="ac-tv-dot"></span>
+              </div>
+              <svg class="ac-tv-screen-svg" viewBox="0 0 400 220" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="pitchGlow" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#84f019"/>
+                    <stop offset="50%" stop-color="#4fd424"/>
+                    <stop offset="100%" stop-color="#22ad2b"/>
+                  </linearGradient>
+                  <linearGradient id="stadiumShadow" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="rgba(0,40,10,0.08)"/>
+                    <stop offset="100%" stop-color="rgba(0,40,10,0.34)"/>
+                  </linearGradient>
+                </defs>
+                <!-- Bright Striped Arcade Soccer Pitch -->
+                <rect width="400" height="220" fill="url(#pitchGlow)"/>
+                <g opacity="0.22" fill="#178c20">
+                  <rect x="0" y="0" width="44" height="220"/>
+                  <rect x="88" y="0" width="44" height="220"/>
+                  <rect x="176" y="0" width="44" height="220"/>
+                  <rect x="264" y="0" width="44" height="220"/>
+                  <rect x="352" y="0" width="48" height="220"/>
+                </g>
+                <!-- Stadium roof diagonal light/shadow band -->
+                <polygon points="0,126 400,106 400,148 0,164" fill="rgba(0,55,15,0.2)"/>
+                <!-- Crisp Pitch Markings -->
+                <g stroke="rgba(255,255,255,0.78)" stroke-width="2" fill="none">
+                  <rect x="10" y="24" width="380" height="186"/>
+                  <line x1="200" y1="24" x2="200" y2="210"/>
+                  <circle cx="200" cy="117" r="42"/>
+                  <rect x="10" y="66" width="58" height="102"/>
+                  <path d="M68,94 A28,28 0 0,1 68,140"/>
+                  <rect x="332" y="66" width="58" height="102"/>
+                </g>
+                <!-- Advertising perimeter board -->
+                <rect x="0" y="0" width="400" height="22" fill="#0e3c6b"/>
+                <rect x="10" y="4" width="66" height="14" rx="3" fill="#1e293b"/>
+                <text x="43" y="14" text-anchor="middle" fill="#ffffff" font-family="Inter,sans-serif" font-size="9" font-weight="900">1 - 0</text>
+                <rect x="82" y="4" width="48" height="14" rx="3" fill="#35c255"/>
+                <text x="106" y="14" text-anchor="middle" fill="#09210f" font-family="Inter,sans-serif" font-size="8.5" font-weight="900">00:48</text>
+                <rect x="140" y="4" width="120" height="14" rx="2" fill="#0ea5e9"/>
+                <rect x="268" y="4" width="70" height="14" rx="2" fill="#facc15"/>
+                <rect x="344" y="4" width="48" height="14" rx="2" fill="#ef4444"/>
+                <!-- Active Player Highlight Ring + Soccer Ball -->
+                <ellipse cx="222" cy="114" rx="18" ry="8" fill="rgba(56,189,248,0.28)" stroke="#38bdf8" stroke-width="2.2"/>
+                <circle cx="232" cy="115" r="4.5" fill="#ffffff" stroke="#111827" stroke-width="1"/>
+                <!-- Arcade Players with shadows -->
+                <g>
+                  <ellipse cx="222" cy="113" rx="8" ry="3.5" fill="rgba(0,0,0,0.28)"/>
+                  <rect x="217" y="96" width="10" height="13" rx="3" fill="#ffffff"/>
+                  <rect x="217" y="106" width="10" height="6" rx="2" fill="#1e293b"/>
+                  <circle cx="222" cy="92" r="5" fill="#fed7aa"/>
+                </g>
+                <g>
+                  <ellipse cx="148" cy="60" rx="7" ry="3" fill="rgba(0,0,0,0.25)"/>
+                  <rect x="143" y="44" width="9" height="12" rx="3" fill="#1d4ed8"/>
+                  <circle cx="147.5" cy="40" r="4.5" fill="#fed7aa"/>
+                </g>
+                <g>
+                  <ellipse cx="272" cy="78" rx="7" ry="3" fill="rgba(0,0,0,0.25)"/>
+                  <rect x="267" y="62" width="9" height="12" rx="3" fill="#ffffff"/>
+                  <circle cx="271.5" cy="58" r="4.5" fill="#fde68a"/>
+                </g>
+                <g>
+                  <ellipse cx="305" cy="166" rx="8" ry="3.5" fill="rgba(0,0,0,0.28)"/>
+                  <rect x="300" y="148" width="10" height="14" rx="3" fill="#1d4ed8"/>
+                  <circle cx="305" cy="144" r="5" fill="#fed7aa"/>
+                </g>
+                <g>
+                  <ellipse cx="176" cy="158" rx="8" ry="3.5" fill="rgba(0,0,0,0.28)"/>
+                  <rect x="171" y="140" width="10" height="14" rx="3" fill="#1d4ed8"/>
+                  <circle cx="176" cy="136" r="5" fill="#fde68a"/>
+                </g>
+                <rect width="400" height="220" fill="url(#stadiumShadow)"/>
+              </svg>
+            </div>
+
+            <div class="ac-phones-row">
+              <!-- Landscape Phone Controller 1 (Sky Blue Gamepad) -->
+              <div class="ac-phone-device">
+                <svg class="ac-phone-screen" viewBox="0 0 170 76" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="p1Grad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#1966b8"/>
+                      <stop offset="100%" stop-color="#35c3f0"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="170" height="76" fill="url(#p1Grad)"/>
+                  <circle cx="48" cy="40" r="24" fill="rgba(255,255,255,0.16)" stroke="#1e293b" stroke-width="2"/>
+                  <circle cx="48" cy="40" r="14" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                  <path d="M48 30 L51 35 L45 35 Z M48 50 L51 45 L45 45 Z M38 40 L43 37 L43 43 Z M58 40 L53 37 L53 43 Z" fill="#ffffff"/>
+                  <circle cx="136" cy="24" r="14" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                  <circle cx="136" cy="24" r="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.3"/>
+                  <circle cx="114" cy="54" r="13" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                  <path d="M108 54 L120 54 M116 50 L120 54 L116 58" stroke="#1e293b" stroke-width="2" fill="none" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <!-- Landscape Phone Controller 2 (Vibrant Green Gamepad) -->
+              <div class="ac-phone-device">
+                <svg class="ac-phone-screen" viewBox="0 0 170 76" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="p2Grad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#1fa84f"/>
+                      <stop offset="100%" stop-color="#4ee66f"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="170" height="76" fill="url(#p2Grad)"/>
+                  <circle cx="48" cy="40" r="24" fill="rgba(255,255,255,0.16)" stroke="#1e293b" stroke-width="2"/>
+                  <circle cx="48" cy="40" r="14" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                  <path d="M48 30 L51 35 L45 35 Z M48 50 L51 45 L45 45 Z M38 40 L43 37 L43 43 Z M58 40 L53 37 L53 43 Z" fill="#ffffff"/>
+                  <circle cx="136" cy="24" r="14" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                  <circle cx="136" cy="24" r="6" fill="#ffffff" stroke="#1e293b" stroke-width="1.3"/>
+                  <circle cx="114" cy="54" r="13" fill="#facc15" stroke="#1e293b" stroke-width="2"/>
+                  <path d="M108 54 L120 54 M116 50 L120 54 L116 58" stroke="#1e293b" stroke-width="2" fill="none" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+
+            <div class="ac-scene-caption">Phones + Screen = Console</div>
+          </div>
+          <div class="kiosk-panel" id="kiosk-panel">
+            <div style="font-size:12px;font-weight:900;color:#fde047;letter-spacing:0.08em;text-transform:uppercase;" id="kiosk-eyebrow">🏪 VENUE PARTY KIOSK</div>
+            <h2 class="kiosk-venue-title" id="kiosk-venue-title">AirConsole Party</h2>
+            <div class="kiosk-wifi-pill" id="kiosk-wifi-pill" style="display:none;"></div>
+            <div style="font-size:13px;font-weight:800;color:#cbd5e1;" id="kiosk-lb-heading">🏆 Top 10 Today</div>
+            <div class="kiosk-lb-list" id="kiosk-lb-list"></div>
+          </div>
+        </div>
+
+        <div class="lobby-pane-right">
+          <h2 id="lobby-heading">Connect your phones as controllers</h2>
+          <p id="lobby-sub"></p>
+
+          <div class="ac-code-box" aria-label="Room Code">
+            <svg class="ticket-icon-lg" viewBox="0 0 24 24" aria-hidden="true">
+              <g transform="rotate(-45 12 12)">
+                <rect x="2.5" y="7" width="19" height="10" rx="2.5" fill="#35c255"/>
+                <line x1="8" y1="12" x2="11" y2="12" stroke="#13161e" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="15" cy="10.6" r="1.1" fill="#13161e"/>
+                <circle cx="15" cy="13.4" r="1.1" fill="#13161e"/>
+              </g>
+            </svg>
+            <span class="sr-only" data-i18n="screen.join_code">Room Code</span>
+            <span class="lobby-code-big" id="lobby-code">--- ---</span>
+          </div>
+
+          <div class="ac-qr-caption" id="ac-qr-caption">Or scan:</div>
+
+          <div class="qr-frame-wrap" id="lobby-qr-wrap">
+            <div class="qr-frame" id="lobby-qr"></div>
+            <div class="qr-center-badge" aria-hidden="true">
+              <svg viewBox="0 0 36 36">
+                <defs>
+                  <linearGradient id="acQrBadgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#8be82e"/>
+                    <stop offset="100%" stop-color="#2dbf52"/>
+                  </linearGradient>
+                </defs>
+                <path d="M18 3C11.8 3 6.2 14.4 5.4 25.4c-.3 4.1 2.7 6.8 6.4 5.6 2.8-.9 5.5-2.6 8.3-4.6 3.5-2.5 6.8-4.7 9.4-3.7 1.3.5 1.8 1.5 1.5 3.1.9-1.2 1.4-2.8 1.4-4.7C32.4 13.6 25.5 3 18 3zm-1.1 19.8c-2.6 1.8-5.1 3.2-6.8 3.6.7-7.1 4.1-14.4 7.7-14.4 2.7 0 5.3 3.7 6.8 8.2-2.6-.1-5.2 1-7.7 2.6z" fill="url(#acQrBadgeGrad)"/>
+              </svg>
+            </div>
+          </div>
+
+          <button class="btn-copy-subtle" id="btn-lobby-copy" type="button" data-i18n="screen.copy_join_link">Copy Controller Join Link</button>
+        </div>
+      </div>
+
+      <!-- STATES 1 & 2: Full-Screen AirConsole TV Store (screen_default.jpg -> screen_selected_1/2.jpg) -->
+      <div class="store-view" id="store-view" data-store-view="featured">
+        <!-- STATE 1: Featured Game Hero Banner (screen_default.jpg 1:1) -->
+        <section class="store-featured" id="store-featured" aria-label="Featured Game">
+          <div class="featured-bg-wrap" id="featured-bg-wrap"></div>
+          <div class="featured-vignette" aria-hidden="true"></div>
+          <div class="featured-content">
+            <div class="featured-eyebrow" id="featured-eyebrow">FEATURED GAME</div>
+            <h1 class="featured-title" id="featured-title"></h1>
+            <div class="game-meta-row">
+              <span class="game-stars" aria-hidden="true">★★★★★</span>
+              <span class="game-players-meta">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <span id="featured-players">1-2</span>
+              </span>
+            </div>
+            <button class="btn-featured-play" id="btn-featured-play" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="5,3 20,12 5,21"/>
+              </svg>
+              <span id="featured-play-label">Play now</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- STATE 2: 50/50 Rounded Selected Preview Card (screen_selected_1/2.jpg 1:1) -->
+        <section class="store-detail" id="store-detail" aria-label="Selected Game Details">
+          <div class="detail-left">
+            <h1 class="detail-title" id="detail-title"></h1>
+            <div class="game-meta-row">
+              <span class="game-stars" aria-hidden="true">★★★★★</span>
+              <span class="game-players-meta">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <span id="detail-players">1-2</span>
+              </span>
+              <span class="detail-fav-badge" id="detail-fav-badge">♥</span>
+            </div>
+            <p class="detail-desc" id="detail-desc"></p>
+            <button class="btn-detail-play" id="btn-detail-play" type="button">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <polygon points="5,3 20,12 5,21"/>
+              </svg>
+              <span id="detail-play-label">Play now</span>
+            </button>
+          </div>
+          <div class="detail-right" id="detail-bg-wrap"></div>
+        </section>
+
+        <!-- Shelves: Full Catalog (with Category Chips & Search) + Featured Multiplayer & Favorites (max 12) -->
+        <div class="store-shelves" id="store-shelves">
+          <section class="shelf-section" id="lobby-games-section">
+            <div class="shelf-header">
+              <div class="shelf-header-left">
+                <svg class="shelf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 12 20 22 4 22 4 12"/>
+                  <rect x="2" y="7" width="20" height="5"/>
+                  <line x1="12" y1="22" x2="12" y2="7"/>
+                  <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+                  <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                </svg>
+                <span id="shelf-hot-label">Full Games Catalog</span>
+                <span class="shelf-pos-pill" id="lobby-pos-pill">0 / 0</span>
+              </div>
+              <div class="shelf-header-right">
+                <div class="tv-search-wrap">
+                  <span class="tv-search-icon" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  </span>
+                  <input id="tv-store-search" type="search" maxlength="64" autocomplete="off" data-i18n-placeholder="catalog.search_placeholder" placeholder="Search games or tags…" aria-label="Search games" />
+                  <button class="tv-search-clear" id="btn-tv-search-clear" type="button" data-i18n-title="catalog.search_clear" title="Clear search" aria-label="Clear search">✕</button>
+                </div>
+                <button class="shelf-scroll-btn" id="btn-lobby-prev" type="button" data-i18n-title="screen.scroll_left" title="Scroll left" aria-label="Scroll catalog left">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button class="shelf-scroll-btn" id="btn-lobby-next" type="button" data-i18n-title="screen.scroll_right" title="Scroll right" aria-label="Scroll catalog right">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="tv-cat-bar" id="tv-cat-bar" role="tablist" aria-label="Game categories"></div>
+            <div class="shelf-row" id="lobby-grid"></div>
+          </section>
+
+          <section class="shelf-section" id="favorites-section">
+            <div class="shelf-header">
+              <div class="shelf-header-left">
+                <svg class="shelf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+                <span id="shelf-fav-label">Featured Multiplayer &amp; Favorites</span>
+                <span class="shelf-pos-pill" id="fav-pos-pill">0</span>
+              </div>
+              <div class="shelf-header-right">
+                <button class="shelf-scroll-btn" id="btn-fav-prev" type="button" data-i18n-title="screen.scroll_left" title="Scroll left" aria-label="Scroll featured left">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                </button>
+                <button class="shelf-scroll-btn" id="btn-fav-next" type="button" data-i18n-title="screen.scroll_right" title="Scroll right" aria-label="Scroll featured right">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="shelf-row" id="favorites-grid"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="gauntlet-tv-overlay"></div>
+    <div class="pause-banner" id="pause-banner">
+      <div class="pause-box">
+        <h2 style="margin:0 0 8px;" data-i18n="screen.paused_title">Game Paused</h2>
+        <p style="margin:0 0 18px;" data-i18n="screen.paused_desc">The Master phone can tap ▶ Resume or 🏠 Room Lobby — no mouse needed.</p>
+        <div class="pause-actions">
+          <button class="ac-btn-primary" id="btn-resume-overlay" type="button" data-i18n="screen.resume_game">▶ Resume Game</button>
+          <button class="ac-bar-btn" id="btn-pause-lobby" type="button" data-i18n="screen.paused_lobby">🏠 Room Lobby</button>
+        </div>
+        <p class="pause-source" id="pause-source"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const i18n = window.AC_I18N;
+    const QRCodeSVG = window.QRCodeSVG;
+
+    // -----------------------------------------------------------------------
+    // AirConsole Screen Host — 3-State TV Store + Room-First Flow
+    // -----------------------------------------------------------------------
+    const AVATAR_COLORS = ["#82d12d", "#0284c7", "#e11d48", "#7c3aed", "#ea580c", "#0d9488", "#ca8a04", "#db2777"];
+    const FAV_STORAGE_KEY = "ac_cf_favorites_v1";
+    const RECENT_STORAGE_KEY = "ac_cf_recent_v1";
+
+    const params = new URLSearchParams(window.location.search);
+    const isEmbed = params.get("embed") === "1";
+    const isKiosk = params.get("kiosk") === "1";
+    const kioskVenue = (params.get("venue") || "").trim().slice(0, 36);
+    const kioskWifi = (params.get("wifi") || "").trim().slice(0, 48);
+
+    if (isEmbed) {
+      document.body.classList.add("is-embed");
+      document.getElementById("home-link").style.display = "none";
+    }
+
+    const hostBar = document.getElementById("host-bar");
+    const wsDot = document.getElementById("ws-dot");
+    const roomBadge = document.getElementById("room-badge");
+    const roomCodeEl = document.getElementById("room-code");
+    const lobbyCodeEl = document.getElementById("lobby-code");
+    const popoverCodeEl = document.getElementById("popover-code");
+    const popoverUrlEl = document.getElementById("popover-url");
+    const lobbyQrEl = document.getElementById("lobby-qr");
+    const popoverQrEl = document.getElementById("popover-qr");
+    const qrPopover = document.getElementById("qr-popover");
+    const btnQr = document.getElementById("btn-qr");
+    const btnQrLabel = document.getElementById("btn-qr-label");
+    const btnCloseQr = document.getElementById("btn-close-qr");
+    const btnCopyJoin = document.getElementById("btn-copy-join");
+    const btnLobbyCopy = document.getElementById("btn-lobby-copy");
+    const btnBackLobby = document.getElementById("btn-back-lobby");
+    const lobbyPlayersList = document.getElementById("lobby-players-list");
+    const gameSelect = document.getElementById("game-select");
+    const gameFrame = document.getElementById("game-frame");
+    const lobbyOverlay = document.getElementById("lobby-overlay");
+    const lobbyHeading = document.getElementById("lobby-heading");
+    const lobbySub = document.getElementById("lobby-sub");
+    const acQrCaption = document.getElementById("ac-qr-caption");
+    const lobbyError = document.getElementById("lobby-error");
+    const storeToast = document.getElementById("store-toast");
+    const storeViewEl = document.getElementById("store-view");
+    const featuredBgWrap = document.getElementById("featured-bg-wrap");
+    const featuredEyebrow = document.getElementById("featured-eyebrow");
+    const featuredTitle = document.getElementById("featured-title");
+    const featuredPlayers = document.getElementById("featured-players");
+    const btnFeaturedPlay = document.getElementById("btn-featured-play");
+    const featuredPlayLabel = document.getElementById("featured-play-label");
+    const detailTitle = document.getElementById("detail-title");
+    const detailPlayers = document.getElementById("detail-players");
+    const detailFavBadge = document.getElementById("detail-fav-badge");
+    const detailDesc = document.getElementById("detail-desc");
+    const detailBgWrap = document.getElementById("detail-bg-wrap");
+    const btnDetailPlay = document.getElementById("btn-detail-play");
+    const detailPlayLabel = document.getElementById("detail-play-label");
+    const shelfHotLabel = document.getElementById("shelf-hot-label");
+    const shelfFavLabel = document.getElementById("shelf-fav-label");
+    const lobbyPosPill = document.getElementById("lobby-pos-pill");
+    const favPosPill = document.getElementById("fav-pos-pill");
+    const tvCatBar = document.getElementById("tv-cat-bar");
+    const tvStoreSearch = document.getElementById("tv-store-search");
+    const btnTvSearchClear = document.getElementById("btn-tv-search-clear");
+    const btnLobbyPrev = document.getElementById("btn-lobby-prev");
+    const btnLobbyNext = document.getElementById("btn-lobby-next");
+    const btnFavPrev = document.getElementById("btn-fav-prev");
+    const btnFavNext = document.getElementById("btn-fav-next");
+    const storeShelves = document.getElementById("store-shelves");
+    const lobbyGamesSection = document.getElementById("lobby-games-section");
+    const favoritesSection = document.getElementById("favorites-section");
+    const lobbyGrid = document.getElementById("lobby-grid");
+    const favoritesGrid = document.getElementById("favorites-grid");
+    const pauseBanner = document.getElementById("pause-banner");
+    const btnPartyChaos = document.getElementById("btn-party-chaos");
+    const btnPartyRotate = document.getElementById("btn-party-rotate");
+    const btnPartyGauntlet = document.getElementById("btn-party-gauntlet");
+    const btnPartyVote = document.getElementById("btn-party-vote");
+    const btnPartyWheel = document.getElementById("btn-party-wheel");
+    const gauntletRoundBadge = document.getElementById("gauntlet-round-badge");
+    const btnGauntletEndRound = document.getElementById("btn-gauntlet-end-round");
+    const gauntletTvOverlay = document.getElementById("gauntlet-tv-overlay");
+    const kioskPanel = document.getElementById("kiosk-panel");
+    const kioskVenueTitle = document.getElementById("kiosk-venue-title");
+    const kioskWifiPill = document.getElementById("kiosk-wifi-pill");
+    const kioskLbHeading = document.getElementById("kiosk-lb-heading");
+    const kioskLbList = document.getElementById("kiosk-lb-list");
+    const pairingScene = document.querySelector(".ac-pairing-scene");
+    const btnPause = document.getElementById("btn-pause");
+    const btnResumeOverlay = document.getElementById("btn-resume-overlay");
+    const btnPauseLobby = document.getElementById("btn-pause-lobby");
+    const pauseSourceEl = document.getElementById("pause-source");
+    const btnFullscreen = document.getElementById("btn-fullscreen");
+
+    for (const row of [lobbyGrid, favoritesGrid]) {
+      row.addEventListener("wheel", (e) => {
+        if (row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          e.preventDefault();
+          row.scrollLeft += e.deltaY;
+        }
+      }, { passive: false });
+    }
+
+    let ws = null;
+    let heartbeatTimer = null;
+    let reloadFallbackTimer = null;
+    let unloadGraceTimer = null;
+    let lobbyErrorTimer = null;
+    let storeToastTimer = null;
+    let roomCode = null;
+    let rawCode = null;
+    let joinUrl = "";
+    let currentGame = null;
+    let currentHash = "";
+    let availableGames = [];
+    let devices = [];
+    let isPaused = false;
+    let serverTimeOffset = 0;
+    let lobbyErrorState = null;
+    let prevConnectedCount = 0;
+
+    // 3-State TV Store Cursor State
+    const HERO_PREFERRED_IDS = [
+      "evowars",
+      "8-ball-pool-billiards-multiplayer",
+      "demo-arena",
+    ];
+    const FEATURED_MP_PREFERRED_IDS = [
+      "8-ball-pool-billiards-multiplayer",
+      "evowars",
+      "demo-arena",
+    ];
+    const FEATURED_SHELF_CAP = 12;
+
+    let storeView = "featured";       // "featured" (Hero) | "browse" (Detail + Shelves)
+    let storeFocusArea = "catalog";   // "cats" | "catalog" | "favorites" (when storeView === "browse")
+    let storeShelf = 0;               // 0 = Full Catalog (#lobby-grid), 1 = Featured Multiplayer & Favorites (#favorites-grid)
+    let storeIndex = 0;               // active tile index within active shelf
+    let storeCategory = "all";        // active category filter id
+    let storeSearchQuery = "";        // live tag-aware search query
+    let storeMuted = false;
+    let partyState = { chaosEnabled: true, splitBrainEnabled: true, seatOffset: 0 };
+    let gauntletState = { active: false, phase: "idle", rounds: [], roundIndex: 0, wheelOpen: false, punishments: [], scores: {}, roundVotes: {}, venue: kioskVenue };
+    let gameVoteState = { active: false, candidates: [], votes: {} };
+    let gauntletSetupOpen = false;
+    let tvGauntletStudio = null;
+
+    if (window.PartyFX) {
+      window.PartyFX.init({
+        container: document.getElementById("stage"),
+        shakeTarget: gameFrame,
+        isMuted: () => storeMuted,
+        getLang: () => i18n.getLang(),
+      });
+    }
+
+    if (window.ACGauntletStudio && gauntletTvOverlay) {
+      tvGauntletStudio = window.ACGauntletStudio.mountOverlay(gauntletTvOverlay, {
+        isPhone: false,
+        isVi: () => i18n.getLang() === "vi",
+        isMuted: () => storeMuted,
+        getShareUrl: () => window.location.origin,
+        onClose: () => {
+          gauntletSetupOpen = false;
+          renderTvGauntletOverlay();
+        },
+        onStartGauntlet: ({ presetId, autoRotate }) => {
+          gauntletSetupOpen = false;
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_start", presetId, autoRotate }));
+          }
+          renderTvGauntletOverlay();
+        },
+        onAwardRound: (rankedIds) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_award_round", rankedIds }));
+          }
+        },
+        onStopGauntlet: () => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "gauntlet_stop" }));
+          }
+        },
+        onOpenWheel: () => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_open", open: true }));
+          }
+        },
+        onCloseWheel: () => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_open", open: false }));
+          }
+        },
+        onBackToPodium: () => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_open", open: false }));
+          }
+        },
+        onUpdatePunishments: (punishments) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_update", punishments }));
+          }
+        },
+        onSpinWheel: (victimDeviceId) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "party_wheel_spin", victimDeviceId }));
+          }
+        },
+        onFinishGameVote: (cancel) => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "game_vote_finish", cancel: Boolean(cancel) }));
+          }
+        },
+      });
+    }
+
+    function getPlayersForOverlay() {
+      return getConnectedControllers().map(({ id, dev }) => ({
+        id,
+        nickname: dev.nickname || `${i18n.t("common.player")} ${id}`,
+        avatar: dev.avatar || null,
+        color: AVATAR_COLORS[(id - 1) % AVATAR_COLORS.length],
+      }));
+    }
+
+    function renderTvGauntletOverlay() {
+      if (!tvGauntletStudio) return;
+      let mode = "none";
+      if (gauntletState && gauntletState.wheelOpen) mode = "wheel";
+      else if (gameVoteState && gameVoteState.active && !currentGame) mode = "game_vote";
+      else if (gauntletState && gauntletState.active && gauntletState.phase === "round_award") mode = "round_award";
+      else if (gauntletState && gauntletState.active && gauntletState.phase === "podium") mode = "podium";
+      else if (gauntletSetupOpen && !currentGame) mode = "gauntlet_setup";
+
+      tvGauntletStudio.render({
+        mode,
+        canControl: true,
+        players: getPlayersForOverlay(),
+        games: availableGames,
+        gauntlet: gauntletState,
+        gameVote: gameVoteState,
+      });
+    }
+
+    async function refreshKioskLeaderboard() {
+      if (!isKiosk || !kioskPanel) return;
+      const isVi = i18n.getLang() === "vi";
+      if (pairingScene) pairingScene.style.display = "none";
+      kioskPanel.classList.add("visible");
+      kioskVenueTitle.textContent = kioskVenue || (isVi ? "AirConsole Party Kiosk" : "AirConsole Party Kiosk");
+      if (kioskWifi) {
+        kioskWifiPill.style.display = "inline-flex";
+        kioskWifiPill.textContent = `📶 Wi-Fi: ${kioskWifi}`;
+      }
+      kioskLbHeading.textContent = isVi ? "🏆 Bảng Xếp Hạng Top 10 Hôm Nay" : "🏆 Today's Top 10 Leaderboard";
+      try {
+        const res = await fetch(`/api/venue-leaderboard?venue=${encodeURIComponent(kioskVenue || "default")}`);
+        const data = await res.json();
+        const entries = (data && Array.isArray(data.entries)) ? data.entries : [];
+        kioskLbList.innerHTML = "";
+        if (!entries.length) {
+          const empty = document.createElement("div");
+          empty.style.cssText = "font-size:13px;color:#94a3b8;padding:8px 0;";
+          empty.textContent = isVi
+            ? "Chưa có nhà vô địch hôm nay — Quét QR tạo Đại Hội đầu tiên!"
+            : "No champions yet today — Scan QR to start the first Gauntlet!";
+          kioskLbList.appendChild(empty);
+          return;
+        }
+        entries.forEach((e, idx) => {
+          const row = document.createElement("div");
+          row.className = "kiosk-lb-row";
+          const avHtml = window.ACAvatarStudio
+            ? window.ACAvatarStudio.createAvatarHtml({ avatar: e.avatar, nickname: e.nickname, color: AVATAR_COLORS[idx % AVATAR_COLORS.length], size: 24 })
+            : "";
+          row.innerHTML = `<div class="kiosk-lb-left"><span>${idx === 0 ? "👑" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `#${idx + 1}`}</span>${avHtml}<span>${escapeHtml(e.nickname)}</span></div><span class="kiosk-lb-score">${Number(e.score) || 0} ${isVi ? "đ" : "pts"}</span>`;
+          kioskLbList.appendChild(row);
+        });
+      } catch {}
+    }
+
+    function syncPartyToGameFrame() {
+      postToGame({ hostPartyBridge: "party_state", ...partyState });
+    }
+
+    function syncPartyBarUI() {
+      const count = getConnectedControllers().length;
+      const inLobbyReady = Boolean(!currentGame && count >= 1);
+      const inGauntletPlay = Boolean(currentGame && gauntletState && gauntletState.active && gauntletState.phase === "playing");
+      const showControls = Boolean(currentGame && count >= 2);
+      if (btnPartyGauntlet) {
+        btnPartyGauntlet.style.display = inLobbyReady ? "" : "none";
+        btnPartyGauntlet.textContent = i18n.t("screen.btn_gauntlet");
+      }
+      if (btnPartyVote) {
+        btnPartyVote.style.display = inLobbyReady ? "" : "none";
+        btnPartyVote.textContent = i18n.t("screen.btn_vote");
+      }
+      if (btnPartyWheel) {
+        btnPartyWheel.style.display = inLobbyReady ? "" : "none";
+        btnPartyWheel.textContent = i18n.t("screen.btn_wheel");
+      }
+      if (gauntletRoundBadge) {
+        if (gauntletState && gauntletState.active && gauntletState.rounds && gauntletState.rounds.length) {
+          const rNum = Math.min(gauntletState.rounds.length, (Number(gauntletState.roundIndex) || 0) + 1);
+          gauntletRoundBadge.style.display = "inline-flex";
+          gauntletRoundBadge.textContent = i18n.getLang() === "vi"
+            ? `🏆 Vòng ${rNum}/${gauntletState.rounds.length}`
+            : `🏆 Round ${rNum}/${gauntletState.rounds.length}`;
+        } else {
+          gauntletRoundBadge.style.display = "none";
+        }
+      }
+      if (btnGauntletEndRound) {
+        btnGauntletEndRound.style.display = inGauntletPlay ? "" : "none";
+        btnGauntletEndRound.textContent = i18n.t("screen.btn_end_round");
+      }
+      if (btnPartyChaos) {
+        btnPartyChaos.style.display = showControls ? "" : "none";
+        btnPartyChaos.textContent = partyState.chaosEnabled ? i18n.t("screen.chaos_on") : i18n.t("screen.chaos_off");
+        btnPartyChaos.style.borderColor = partyState.chaosEnabled ? "rgba(168, 85, 247, 0.55)" : "";
+      }
+      if (btnPartyRotate) {
+        btnPartyRotate.style.display = showControls ? "" : "none";
+        btnPartyRotate.textContent = i18n.t("screen.rotate_seats");
+      }
+    }
+    let lastBroadcastLobbyState = "";
+
+    function loadStoredList(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveStoredList(key, arr) {
+      try {
+        localStorage.setItem(key, JSON.stringify(arr));
+      } catch {}
+    }
+
+    let favoriteIds = new Set(loadStoredList(FAV_STORAGE_KEY));
+    let recentIds = loadStoredList(RECENT_STORAGE_KEY);
+
+    function getOrCreateUid() {
+      const key = "cf_airconsole_screen_uid";
+      let uid = sessionStorage.getItem(key);
+      if (!uid) {
+        uid = "scr-" + Math.random().toString(36).slice(2, 10);
+        sessionStorage.setItem(key, uid);
+      }
+      return uid;
+    }
+
+    function normalizeDeviceForFrame(dev) {
+      if (!dev) return undefined;
+      const copy = { ...dev };
+      if (typeof copy.location === "string" && copy.location.startsWith("/")) {
+        copy.location = window.location.origin + copy.location;
+      }
+      return copy;
+    }
+
+    function normalizeDevicesArray(arr) {
+      if (!Array.isArray(arr)) return [];
+      return arr.map((d) => (d ? normalizeDeviceForFrame(d) : undefined));
+    }
+
+    function postToGame(payload) {
+      if (gameFrame && gameFrame.contentWindow) {
+        gameFrame.contentWindow.postMessage(payload, "*");
+      }
+    }
+
+    function notifyParent(hostEvent, extra = {}) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ hostEvent, ...extra }, "*");
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function formatPlayersMeta(g) {
+      const min = Math.max(1, Number(g.minPlayers) || 1);
+      const max = Math.max(min, Number(g.maxPlayers) || min);
+      return min === max ? String(min) : `${min}-${max}`;
+    }
+
+    function computeMasterControllerId() {
+      let firstCtrl = undefined;
+      for (let i = 1; i < devices.length; i++) {
+        if (!devices[i]) continue;
+        if (devices[i].premium) return i;
+        if (firstCtrl === undefined) firstCtrl = i;
+      }
+      return firstCtrl;
+    }
+
+    function getConnectedControllers() {
+      const list = [];
+      for (let i = 1; i < devices.length; i++) {
+        if (devices[i]) list.push({ id: i, dev: devices[i] });
+      }
+      return list;
+    }
+
+    function getCatalogShelfGames() {
+      if (!availableGames.length) return [];
+      return availableGames.filter(
+        (g) => i18n.matchesCategory(g, storeCategory) && i18n.matchesSearch(g, storeSearchQuery)
+      );
+    }
+
+    function getFavoritesShelfGames() {
+      if (!availableGames.length) return [];
+      const ordered = [];
+      const seen = new Set();
+      const byId = new Map(availableGames.map((g) => [g.id, g]));
+      const pushIfNew = (g) => {
+        if (!g || seen.has(g.id) || ordered.length >= FEATURED_SHELF_CAP) return;
+        ordered.push(g);
+        seen.add(g.id);
+      };
+
+      // 1. User favorites & recently played first
+      for (const id of favoriteIds) {
+        if (byId.has(id)) pushIfNew(byId.get(id));
+      }
+      for (const id of recentIds) {
+        if (byId.has(id)) pushIfNew(byId.get(id));
+      }
+      // 2. Curated multiplayer party favorites
+      for (const id of FEATURED_MP_PREFERRED_IDS) {
+        if (byId.has(id)) pushIfNew(byId.get(id));
+      }
+      // 3. Any remaining true multiplayer games (maxPlayers >= 2)
+      for (const g of availableGames) {
+        if ((Number(g.maxPlayers) || 1) >= 2) pushIfNew(g);
+      }
+      // 4. Party / Split-Brain co-op highlights
+      for (const g of availableGames) {
+        const isParty = Array.isArray(g.tags) && g.tags.some((t) => String(t).toLowerCase() === "party");
+        if (isParty || i18n.hasSplitBrain(g)) pushIfNew(g);
+      }
+      // 5. Fallback fill up to cap (max 12)
+      for (const g of availableGames) {
+        pushIfNew(g);
+      }
+      return ordered;
+    }
+
+    function getShelfGames(shelfIdx) {
+      return shelfIdx === 1 ? getFavoritesShelfGames() : getCatalogShelfGames();
+    }
+
+    function getFeaturedGame() {
+      if (!availableGames.length) return null;
+      const byId = new Map(availableGames.map((g) => [g.id, g]));
+      for (const id of HERO_PREFERRED_IDS) {
+        if (byId.has(id)) return byId.get(id);
+      }
+      return availableGames[0] || null;
+    }
+
+    function getFocusedGame() {
+      if (storeView === "featured") return getFeaturedGame();
+      if (storeFocusArea === "cats") {
+        const catList = getCatalogShelfGames();
+        return catList[0] || getFeaturedGame();
+      }
+      const list = getShelfGames(storeShelf);
+      if (!list.length) return getFeaturedGame();
+      const idx = Math.max(0, Math.min(storeIndex, list.length - 1));
+      return list[idx];
+    }
+
+    function syncShelfScrollButtons() {
+      const updatePair = (row, prevBtn, nextBtn) => {
+        if (!row || !prevBtn || !nextBtn) return;
+        const maxScroll = Math.max(0, row.scrollWidth - row.clientWidth - 2);
+        prevBtn.disabled = row.scrollLeft <= 2;
+        nextBtn.disabled = maxScroll <= 2 || row.scrollLeft >= maxScroll;
+      };
+      updatePair(lobbyGrid, btnLobbyPrev, btnLobbyNext);
+      updatePair(favoritesGrid, btnFavPrev, btnFavNext);
+    }
+
+    function renderTvCategoryBar() {
+      if (!tvCatBar) return;
+      const counts = i18n.getCategoryCounts(availableGames);
+      tvCatBar.innerHTML = "";
+      i18n.CATEGORIES.forEach((cat) => {
+        const isActive = storeCategory === cat.id;
+        const isFocused = storeView === "browse" && storeFocusArea === "cats" && isActive;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cat-chip" + (isActive ? " active" : "") + (isFocused ? " is-focused" : "");
+        btn.dataset.category = cat.id;
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+        btn.innerHTML = `<span>${escapeHtml(i18n.t(cat.key))}</span><span class="cat-count">${counts[cat.id] || 0}</span>`;
+        btn.addEventListener("click", () => {
+          storeCategory = cat.id;
+          storeIndex = 0;
+          storeShelf = 0;
+          if (getConnectedControllers().length >= 1 && !currentGame) {
+            storeView = "browse";
+            storeFocusArea = "catalog";
+          }
+          renderGamesUI();
+          updateStoreDetailsAndFocus(true);
+        });
+        tvCatBar.appendChild(btn);
+      });
+    }
+
+    function showLobbyError(state) {
+      lobbyErrorState = state;
+      clearTimeout(lobbyErrorTimer);
+      renderLobbyError();
+      if (state) {
+        lobbyErrorTimer = setTimeout(() => {
+          lobbyErrorState = null;
+          renderLobbyError();
+        }, 4000);
+      }
+    }
+
+    function renderLobbyError() {
+      if (!lobbyErrorState) {
+        lobbyError.textContent = "";
+        lobbyError.classList.remove("visible");
+        return;
+      }
+      lobbyError.textContent = lobbyErrorState.key
+        ? i18n.t(lobbyErrorState.key, lobbyErrorState.vars)
+        : lobbyErrorState.raw || "";
+      lobbyError.classList.add("visible");
+    }
+
+    function showToast(text) {
+      clearTimeout(storeToastTimer);
+      storeToast.textContent = text;
+      storeToast.classList.add("visible");
+      storeToastTimer = setTimeout(() => {
+        storeToast.classList.remove("visible");
+      }, 2200);
+    }
+
+    function renderQrCodes(raw) {
+      if (!raw) return;
+      const lang = i18n.getLang();
+      joinUrl = `${window.location.origin}/controller?code=${encodeURIComponent(raw)}&lang=${encodeURIComponent(lang)}`;
+      popoverUrlEl.textContent = joinUrl;
+      try {
+        const svg = QRCodeSVG.encode(joinUrl);
+        lobbyQrEl.innerHTML = svg;
+        popoverQrEl.innerHTML = svg;
+      } catch (err) {
+        console.warn("QR render failed:", err);
+      }
+    }
+
+    function setQrPopoverVisible(visible) {
+      qrPopover.classList.toggle("visible", visible);
+    }
+
+    function syncBodyState() {
+      const count = getConnectedControllers().length;
+      if (currentGame) {
+        document.body.classList.add("in-game");
+        document.body.classList.remove("state-empty", "state-store");
+      } else if (count >= 1) {
+        document.body.classList.add("state-store");
+        document.body.classList.remove("state-empty", "in-game");
+      } else {
+        document.body.classList.add("state-empty");
+        document.body.classList.remove("state-store", "in-game");
+      }
+    }
+
+    function broadcastLobbyState(force = false) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (currentGame || getConnectedControllers().length < 1) return;
+      const focused = getFocusedGame();
+      const loc = focused ? i18n.localizeGame(focused) : { name: "" };
+      const payload = {
+        type: "lobby_state",
+        view: storeView,
+        shelf: storeShelf,
+        index: storeIndex,
+        focusedGameId: focused ? focused.id : null,
+        focusedGameName: loc.name || "",
+        isFavorite: Boolean(focused && favoriteIds.has(focused.id)),
+        muted: storeMuted,
+      };
+      const serialized = JSON.stringify(payload);
+      if (!force && serialized === lastBroadcastLobbyState) return;
+      lastBroadcastLobbyState = serialized;
+      ws.send(serialized);
+    }
+
+    function setMediaImage(container, className, url, altText, accent) {
+      const bgAccent = accent || "#35c255";
+      container.style.background = `radial-gradient(circle at 70% 34%, ${bgAccent}44, #141820 72%)`;
+      if (!url) {
+        container.innerHTML = "";
+        return;
+      }
+      const existing = container.querySelector("img");
+      if (existing && existing.getAttribute("data-src") === url) {
+        existing.alt = altText || "";
+        return;
+      }
+      const img = document.createElement("img");
+      img.className = className;
+      img.setAttribute("data-src", url);
+      img.src = url;
+      img.alt = altText || "";
+      img.loading = "eager";
+      img.decoding = "async";
+      img.style.opacity = "0";
+      img.addEventListener("load", () => {
+        img.style.opacity = "1";
+      });
+      img.addEventListener("error", () => {
+        img.style.display = "none";
+      });
+      if (img.complete && img.naturalWidth > 0) img.style.opacity = "1";
+      container.innerHTML = "";
+      container.appendChild(img);
+    }
+
+    function updateStoreDetailsAndFocus(shouldScroll = false) {
+      storeViewEl.setAttribute("data-store-view", storeView);
+
+      const isVi = i18n.getLang() === "vi";
+      featuredEyebrow.textContent = isVi ? "TRÒ CHƠI NỔI BẬT" : "FEATURED GAME";
+      featuredPlayLabel.textContent = isVi ? "Chơi ngay" : "Play now";
+      detailPlayLabel.textContent = isVi ? "Chơi ngay" : "Play now";
+      shelfHotLabel.textContent = i18n.t("screen.shelf_catalog");
+      shelfFavLabel.textContent = i18n.t("screen.shelf_featured_mp");
+      btnQrLabel.textContent = isVi ? "Thêm điện thoại" : "Add more phones";
+      acQrCaption.textContent = isVi ? "Hoặc quét mã QR:" : "Or scan:";
+
+      // Featured Hero (State 1)
+      const featured = getFeaturedGame();
+      if (featured) {
+        const fLoc = i18n.localizeGame(featured);
+        featuredTitle.textContent = fLoc.name;
+        featuredPlayers.textContent = formatPlayersMeta(featured);
+        const fBg = featured.backgroundUrl || featured.iconUrl || "";
+        setMediaImage(featuredBgWrap, "featured-bg-img", fBg, fLoc.name, featured.accent);
+        btnFeaturedPlay.disabled = getConnectedControllers().length < Math.max(1, Number(featured.minPlayers) || 1);
+      } else {
+        featuredTitle.textContent = "";
+        featuredBgWrap.innerHTML = "";
+      }
+
+      // Active shelf clamp
+      const catalogList = getCatalogShelfGames();
+      const favList = getFavoritesShelfGames();
+      const activeList = storeShelf === 1 ? favList : catalogList;
+      if (activeList.length > 0) {
+        storeIndex = Math.max(0, Math.min(storeIndex, activeList.length - 1));
+      } else {
+        storeIndex = 0;
+      }
+
+      // Position & Count Pills (X / N)
+      if (lobbyPosPill) {
+        if (!catalogList.length) {
+          lobbyPosPill.textContent = `0 / ${availableGames.length}`;
+        } else if (storeView === "browse" && storeFocusArea === "catalog" && storeShelf === 0) {
+          lobbyPosPill.textContent = `${storeIndex + 1} / ${catalogList.length}`;
+        } else if (storeCategory !== "all" || storeSearchQuery.trim()) {
+          lobbyPosPill.textContent = `${catalogList.length} / ${availableGames.length}`;
+        } else {
+          lobbyPosPill.textContent = `1 / ${catalogList.length}`;
+        }
+      }
+      if (favPosPill) {
+        if (!favList.length) {
+          favPosPill.textContent = "0";
+        } else if (storeView === "browse" && storeFocusArea === "favorites" && storeShelf === 1) {
+          favPosPill.textContent = `${storeIndex + 1} / ${favList.length}`;
+        } else {
+          favPosPill.textContent = `${favList.length}`;
+        }
+      }
+      if (btnTvSearchClear) {
+        btnTvSearchClear.classList.toggle("visible", storeSearchQuery.length > 0);
+      }
+
+      // Selected Game Detail Card (State 2)
+      const focused = getFocusedGame();
+      if (focused) {
+        const dLoc = i18n.localizeGame(focused);
+        detailTitle.textContent = dLoc.name;
+        detailPlayers.textContent = formatPlayersMeta(focused);
+        detailDesc.textContent = dLoc.description || "";
+        const isFav = favoriteIds.has(focused.id);
+        detailFavBadge.classList.toggle("visible", isFav);
+        detailFavBadge.textContent = isVi ? "♥ Yêu thích" : "♥ Favorite";
+        const dBg = focused.backgroundUrl || focused.iconUrl || "";
+        setMediaImage(detailBgWrap, "detail-bg-img", dBg, dLoc.name, focused.accent);
+        btnDetailPlay.disabled = getConnectedControllers().length < Math.max(1, Number(focused.minPlayers) || 1);
+      } else {
+        detailTitle.textContent = "";
+        detailDesc.textContent = "";
+        detailBgWrap.innerHTML = "";
+      }
+
+      // Highlight focused category chip
+      if (tvCatBar) {
+        const chips = tvCatBar.querySelectorAll(".cat-chip");
+        chips.forEach((chip) => {
+          const isActive = chip.dataset.category === storeCategory;
+          const isFocused = storeView === "browse" && storeFocusArea === "cats" && isActive;
+          chip.classList.toggle("active", isActive);
+          chip.classList.toggle("is-focused", isFocused);
+          chip.setAttribute("aria-selected", isActive ? "true" : "false");
+          if (isFocused && shouldScroll) {
+            chip.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          }
+        });
+      }
+
+      // Highlight focused square tile in active shelf
+      const hotTiles = lobbyGrid.querySelectorAll(".lobby-game");
+      hotTiles.forEach((tile, idx) => {
+        const isFocused = storeView === "browse" && storeFocusArea === "catalog" && storeShelf === 0 && idx === storeIndex;
+        tile.classList.toggle("is-focused", isFocused);
+        if (isFocused && shouldScroll) {
+          tile.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+      });
+
+      const favTiles = favoritesGrid.querySelectorAll(".fav-game-tile");
+      favTiles.forEach((tile, idx) => {
+        const isFocused = storeView === "browse" && storeFocusArea === "favorites" && storeShelf === 1 && idx === storeIndex;
+        tile.classList.toggle("is-focused", isFocused);
+        if (isFocused && shouldScroll) {
+          tile.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+      });
+
+      if (shouldScroll && storeView === "browse") {
+        if (storeFocusArea === "cats" || storeFocusArea === "catalog") {
+          storeShelves.scrollTo({ top: 0, behavior: "smooth" });
+        } else if (storeFocusArea === "favorites") {
+          favoritesSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      }
+
+      requestAnimationFrame(syncShelfScrollButtons);
+      broadcastLobbyState();
+    }
+
+    function createTileButton(g, className, unlocked, meetsMin, canPick, shelfIdx, tileIdx) {
+      const loc = i18n.localizeGame(g);
+      const minPlayers = Math.max(1, Number(g.minPlayers) || 1);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = className + (unlocked ? "" : " locked");
+      btn.dataset.gameId = g.id;
+      btn.disabled = !unlocked;
+      btn.title = loc.name;
+      btn.setAttribute("aria-label", loc.name);
+      btn.style.setProperty("--tile-accent", g.accent || "#35c255");
+
+      const fallback = document.createElement("div");
+      fallback.className = "tile-fallback";
+      fallback.setAttribute("aria-hidden", "true");
+      fallback.innerHTML = `<span class="tile-fallback-mono">${escapeHtml(i18n.getGameMonogram(loc.name || g.id))}</span><span class="tile-fallback-name">${escapeHtml(loc.name)}</span>`;
+      btn.appendChild(fallback);
+
+      const bgUrl = g.backgroundUrl || g.iconUrl || "";
+      if (bgUrl) {
+        const img = document.createElement("img");
+        img.className = "tile-art";
+        img.src = bgUrl;
+        img.alt = loc.name;
+        img.loading = (shelfIdx === 0 && tileIdx < 8) ? "eager" : "lazy";
+        img.decoding = "async";
+        img.addEventListener("error", () => {
+          img.style.display = "none";
+          btn.classList.add("img-fallback-active");
+        });
+        btn.appendChild(img);
+      } else {
+        btn.classList.add("img-fallback-active");
+      }
+
+      if (canPick && !meetsMin) {
+        const lock = document.createElement("span");
+        lock.className = "tile-lock-badge";
+        lock.textContent = i18n.t("screen.game_need_players", { min: minPlayers });
+        btn.appendChild(lock);
+      }
+
+      btn.addEventListener("mouseenter", () => {
+        if (getConnectedControllers().length < 1 || currentGame) return;
+        if (storeView === "browse") {
+          storeFocusArea = shelfIdx === 1 ? "favorites" : "catalog";
+          storeShelf = shelfIdx;
+          storeIndex = tileIdx;
+          updateStoreDetailsAndFocus(false);
+        }
+      });
+
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        storeView = "browse";
+        storeFocusArea = shelfIdx === 1 ? "favorites" : "catalog";
+        storeShelf = shelfIdx;
+        storeIndex = tileIdx;
+        updateStoreDetailsAndFocus(false);
+        selectGame(g.id);
+      });
+
+      return btn;
+    }
+
+    function renderGamesUI() {
+      const connected = getConnectedControllers();
+      const count = connected.length;
+      const canPick = count >= 1;
+      const isVi = i18n.getLang() === "vi";
+      const displayHost = window.location.host + "/controller";
+
+      // State 0 pairing heading & subtext (preserve VI "Vào phòng trước" for E2E!)
+      if (isVi) {
+        lobbyHeading.textContent = i18n.t("screen.lobby_waiting_heading");
+        lobbySub.innerHTML =
+          `${escapeHtml(i18n.t("screen.lobby_waiting_sub_prefix"))} ` +
+          `<span class="ac-green-link">${escapeHtml(displayHost)}</span> ` +
+          `${escapeHtml(i18n.t("screen.lobby_waiting_sub_suffix"))}`;
+      } else {
+        lobbyHeading.textContent = "Connect your phones as controllers";
+        lobbySub.innerHTML =
+          `Open <span class="ac-green-link">${escapeHtml(displayHost)}</span> on your phone<br>` +
+          `and <span class="ac-green-link">enter the code</span> below:`;
+      }
+
+      // Top bar dropdown: always contains ALL games (locked while 0 players in room)
+      gameSelect.innerHTML = "";
+      gameSelect.disabled = !canPick;
+      const lobbyOpt = document.createElement("option");
+      lobbyOpt.value = "";
+      lobbyOpt.textContent = canPick
+        ? i18n.t("screen.lobby_option")
+        : i18n.t("screen.waiting_select_option");
+      gameSelect.appendChild(lobbyOpt);
+
+      if (canPick) {
+        availableGames.forEach((g) => {
+          const loc = i18n.localizeGame(g);
+          const minPlayers = Math.max(1, Number(g.minPlayers) || 1);
+          const meetsMin = count >= minPlayers;
+          const opt = document.createElement("option");
+          opt.value = g.id;
+          opt.textContent = loc.name + (meetsMin ? "" : ` (${i18n.t("screen.game_need_players", { min: minPlayers })})`);
+          opt.disabled = !meetsMin;
+          gameSelect.appendChild(opt);
+        });
+      }
+
+      renderTvCategoryBar();
+
+      // Catalog Shelf (#lobby-grid with unique .lobby-game[data-game-id], filtered by category + search)
+      lobbyGrid.innerHTML = "";
+      const catalogGames = getCatalogShelfGames();
+      if (!catalogGames.length && availableGames.length > 0) {
+        const empty = document.createElement("div");
+        empty.className = "shelf-empty-card";
+        empty.innerHTML = `<span>${escapeHtml(i18n.t("catalog.no_matches"))}</span><button type="button" class="ac-bar-btn" id="btn-tv-reset-filter">${escapeHtml(i18n.t("catalog.reset_filters"))}</button>`;
+        const resetBtn = empty.querySelector("#btn-tv-reset-filter");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            storeCategory = "all";
+            storeSearchQuery = "";
+            if (tvStoreSearch) tvStoreSearch.value = "";
+            storeIndex = 0;
+            renderGamesUI();
+            updateStoreDetailsAndFocus(true);
+          });
+        }
+        lobbyGrid.appendChild(empty);
+      } else {
+        const catalogFrag = document.createDocumentFragment();
+        catalogGames.forEach((g, idx) => {
+          const minPlayers = Math.max(1, Number(g.minPlayers) || 1);
+          const meetsMin = count >= minPlayers;
+          const unlocked = canPick && meetsMin;
+          catalogFrag.appendChild(createTileButton(g, "lobby-game", unlocked, meetsMin, canPick, 0, idx));
+        });
+        lobbyGrid.appendChild(catalogFrag);
+      }
+
+      // Featured Multiplayer & Favorites Shelf (#favorites-grid, capped at max 12 tiles)
+      favoritesGrid.innerHTML = "";
+      const favGames = getFavoritesShelfGames();
+      const favFrag = document.createDocumentFragment();
+      favGames.forEach((g, idx) => {
+        const minPlayers = Math.max(1, Number(g.minPlayers) || 1);
+        const meetsMin = count >= minPlayers;
+        const unlocked = canPick && meetsMin;
+        favFrag.appendChild(createTileButton(g, "fav-game-tile", unlocked, meetsMin, canPick, 1, idx));
+      });
+      favoritesGrid.appendChild(favFrag);
+
+      gameSelect.value = canPick && currentGame ? currentGame : "";
+      syncBodyState();
+      updateStoreDetailsAndFocus(false);
+    }
+
+    function renderPlayers() {
+      lobbyPlayersList.innerHTML = "";
+      const masterId = computeMasterControllerId();
+      const connected = getConnectedControllers();
+      const count = connected.length;
+
+      for (const { id, dev } of connected) {
+        const isMaster = id === masterId;
+        const name = dev.nickname || `${i18n.t("common.player")} ${id}`;
+        const color = AVATAR_COLORS[(id - 1) % AVATAR_COLORS.length];
+        const initial = (name.trim().charAt(0) || "P").toUpperCase();
+
+        const pill = document.createElement("div");
+        pill.className = "lobby-player-pill" + (isMaster ? " master" : "");
+        pill.title = `${name} (#${id})${isMaster ? " ★" : ""}`;
+        const avSpan = document.createElement("span");
+        avSpan.className = "topbar-avatar";
+        if (window.ACAvatarStudio) {
+          window.ACAvatarStudio.renderAvatar(avSpan, {
+            avatar: dev.avatar || null,
+            nickname: name,
+            color,
+            stickerFontSize: "18px",
+          });
+        } else {
+          avSpan.style.background = color;
+          avSpan.textContent = initial;
+        }
+        pill.appendChild(avSpan);
+        lobbyPlayersList.appendChild(pill);
+      }
+
+      if (prevConnectedCount === 0 && count >= 1 && !currentGame) {
+        storeView = "featured";
+        storeFocusArea = "catalog";
+        storeShelf = 0;
+        storeIndex = 0;
+        lastBroadcastLobbyState = "";
+        setQrPopoverVisible(false);
+      } else if (count === 0) {
+        storeView = "featured";
+        storeFocusArea = "catalog";
+        storeShelf = 0;
+        storeIndex = 0;
+        storeCategory = "all";
+        storeSearchQuery = "";
+        if (tvStoreSearch) tvStoreSearch.value = "";
+        lastBroadcastLobbyState = "";
+        setQrPopoverVisible(false);
+      }
+      prevConnectedCount = count;
+
+      renderGamesUI();
+
+      notifyParent("screen_players", {
+        count,
+        masterId,
+        players: connected.map(({ id, dev }) => ({ id, nickname: dev.nickname, uid: dev.uid })),
+      });
+    }
+
+    function handleLobbyNav(action, query) {
+      if (currentGame || getConnectedControllers().length < 1) return;
+      const isVi = i18n.getLang() === "vi";
+
+      if (action === "add_phones") {
+        setQrPopoverVisible(!qrPopover.classList.contains("visible"));
+        return;
+      }
+
+      if (action === "toggle_sound") {
+        storeMuted = !storeMuted;
+        showToast(storeMuted ? (isVi ? "🔇 Đã tắt âm thanh" : "🔇 Sound Muted") : (isVi ? "🔊 Đã bật âm thanh" : "🔊 Sound On"));
+        broadcastLobbyState(true);
+        return;
+      }
+
+      if (action === "toggle_favorite") {
+        const focused = getFocusedGame();
+        if (!focused) return;
+        const loc = i18n.localizeGame(focused);
+        if (favoriteIds.has(focused.id)) {
+          favoriteIds.delete(focused.id);
+          showToast(isVi ? `Đã bỏ yêu thích ${loc.name}` : `Removed ${loc.name} from Favorites`);
+        } else {
+          favoriteIds.add(focused.id);
+          showToast(isVi ? `♥ Đã thêm ${loc.name} vào Yêu thích` : `♥ Added ${loc.name} to Favorites`);
+        }
+        saveStoredList(FAV_STORAGE_KEY, [...favoriteIds]);
+        renderGamesUI();
+        return;
+      }
+
+      if (action === "toggle_grid") {
+        if (qrPopover.classList.contains("visible")) {
+          setQrPopoverVisible(false);
+        }
+        if (storeView === "featured") {
+          storeView = "browse";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+        } else {
+          storeView = "featured";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+        }
+        updateStoreDetailsAndFocus(true);
+        return;
+      }
+
+      if (action === "search") {
+        if (qrPopover.classList.contains("visible")) {
+          setQrPopoverVisible(false);
+        }
+        storeView = "browse";
+        storeFocusArea = "catalog";
+        storeShelf = 0;
+        storeIndex = 0;
+        const trimmed = typeof query === "string" ? query.trim() : "";
+        storeSearchQuery = trimmed;
+        if (tvStoreSearch && tvStoreSearch.value !== trimmed) {
+          tvStoreSearch.value = trimmed;
+        }
+        if (trimmed) {
+          let filtered = getCatalogShelfGames();
+          if (!filtered.length && storeCategory !== "all") {
+            const allMatches = availableGames.filter((g) => i18n.matchesSearch(g, trimmed));
+            if (allMatches.length) {
+              storeCategory = "all";
+              filtered = allMatches;
+            }
+          }
+          renderGamesUI();
+          if (filtered.length > 0) {
+            const loc = i18n.localizeGame(filtered[0]);
+            showToast(`🔍 ${loc.name} (${filtered.length})`);
+          } else {
+            showToast(isVi ? `🔍 Không thấy "${trimmed}"` : `🔍 No match for "${trimmed}"`);
+          }
+        } else {
+          renderGamesUI();
+          showToast(isVi ? "🔍 Tìm kiếm trò chơi" : "🔍 Search games");
+        }
+        updateStoreDetailsAndFocus(true);
+        return;
+      }
+
+      if (action === "back") {
+        if (qrPopover.classList.contains("visible")) {
+          setQrPopoverVisible(false);
+          return;
+        }
+        if (storeSearchQuery) {
+          storeSearchQuery = "";
+          if (tvStoreSearch) tvStoreSearch.value = "";
+          storeIndex = 0;
+          renderGamesUI();
+          updateStoreDetailsAndFocus(true);
+          return;
+        }
+        if (storeView === "browse") {
+          storeView = "featured";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+          updateStoreDetailsAndFocus(true);
+        }
+        return;
+      }
+
+      // Close QR popover on navigation (for select, close popover without launching accidentally)
+      if (qrPopover.classList.contains("visible")) {
+        setQrPopoverVisible(false);
+        if (action === "select") return;
+      }
+
+      if (storeView === "featured") {
+        if (action === "down") {
+          storeView = "browse";
+          storeFocusArea = "cats";
+          storeShelf = 0;
+          storeIndex = 0;
+          updateStoreDetailsAndFocus(true);
+        } else if (action === "left") {
+          storeView = "browse";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+          updateStoreDetailsAndFocus(true);
+        } else if (action === "right") {
+          storeView = "browse";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          const catGames = getCatalogShelfGames();
+          storeIndex = catGames.length > 1 ? 1 : 0;
+          updateStoreDetailsAndFocus(true);
+        } else if (action === "select") {
+          const featured = getFeaturedGame();
+          if (featured) selectGame(featured.id);
+        }
+        return;
+      }
+
+      // storeView === "browse": Hero <-> Category Chips <-> Catalog Tiles <-> Featured Multiplayer Shelf
+      if (storeFocusArea === "cats") {
+        const catIds = i18n.CATEGORIES.map((c) => c.id);
+        const curIdx = Math.max(0, catIds.indexOf(storeCategory));
+        if (action === "left") {
+          const nextIdx = (curIdx - 1 + catIds.length) % catIds.length;
+          storeCategory = catIds[nextIdx];
+          storeShelf = 0;
+          storeIndex = 0;
+          renderGamesUI();
+          updateStoreDetailsAndFocus(true);
+        } else if (action === "right") {
+          const nextIdx = (curIdx + 1) % catIds.length;
+          storeCategory = catIds[nextIdx];
+          storeShelf = 0;
+          storeIndex = 0;
+          renderGamesUI();
+          updateStoreDetailsAndFocus(true);
+        } else if (action === "up") {
+          storeView = "featured";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+          updateStoreDetailsAndFocus(true);
+        } else if (action === "down" || action === "select") {
+          const catGames = getCatalogShelfGames();
+          if (catGames.length > 0) {
+            storeFocusArea = "catalog";
+            storeShelf = 0;
+            storeIndex = 0;
+            updateStoreDetailsAndFocus(true);
+          }
+        }
+        return;
+      }
+
+      const currentShelfGames = getShelfGames(storeShelf);
+      if (action === "left") {
+        if (storeIndex > 0) {
+          storeIndex -= 1;
+          updateStoreDetailsAndFocus(true);
+        }
+      } else if (action === "right") {
+        if (storeIndex < currentShelfGames.length - 1) {
+          storeIndex += 1;
+          updateStoreDetailsAndFocus(true);
+        }
+      } else if (action === "up") {
+        if (storeFocusArea === "favorites") {
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          const s0 = getShelfGames(0);
+          storeIndex = s0.length ? Math.max(0, Math.min(storeIndex, s0.length - 1)) : 0;
+          updateStoreDetailsAndFocus(true);
+        } else {
+          storeFocusArea = "cats";
+          storeShelf = 0;
+          updateStoreDetailsAndFocus(true);
+        }
+      } else if (action === "down") {
+        const s1 = getShelfGames(1);
+        if (storeFocusArea === "catalog" && s1.length > 0) {
+          storeFocusArea = "favorites";
+          storeShelf = 1;
+          storeIndex = Math.max(0, Math.min(storeIndex, s1.length - 1));
+          updateStoreDetailsAndFocus(true);
+        }
+      } else if (action === "select") {
+        const focused = getFocusedGame();
+        if (focused) selectGame(focused.id);
+      }
+    }
+
+    function applyHostLanguageUI() {
+      i18n.applyDom(document);
+      document.title = i18n.t("screen.page_title");
+      btnPause.textContent = isPaused ? i18n.t("screen.resume") : i18n.t("screen.pause");
+      syncPartyBarUI();
+      if (rawCode) renderQrCodes(rawCode);
+      renderPlayers();
+      renderLobbyError();
+    }
+
+    function handleLanguageSwitch(nextLang, notifyWs = true) {
+      i18n.setLang(nextLang);
+      applyHostLanguageUI();
+      if (notifyWs && ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "set_language", language: nextLang }));
+      }
+    }
+
+    function mountGame(gameId, hash = "", reason = "") {
+      clearTimeout(unloadGraceTimer);
+      if (window.PartyFX) window.PartyFX.clearAllSabotage();
+      const wasInGame = Boolean(currentGame);
+      currentGame = gameId || null;
+      currentHash = hash || "";
+      setPaused(false, false);
+      syncPartyBarUI();
+
+      if (!currentGame) {
+        lobbyOverlay.classList.add("visible");
+        setQrPopoverVisible(false);
+        btnBackLobby.style.display = "none";
+        btnPause.disabled = true;
+        if (wasInGame) {
+          storeView = "featured";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+          lastBroadcastLobbyState = "";
+        }
+        if (reason === "room_empty" && gameFrame.src && gameFrame.src !== "about:blank") {
+          unloadGraceTimer = setTimeout(() => {
+            if (!currentGame) gameFrame.src = "about:blank";
+          }, 180);
+        } else {
+          gameFrame.src = "about:blank";
+        }
+      } else {
+        showLobbyError(null);
+        lobbyOverlay.classList.remove("visible");
+        setQrPopoverVisible(false);
+        btnBackLobby.style.display = "";
+        btnPause.disabled = false;
+        const url = `/games/${encodeURIComponent(currentGame)}/screen.html${currentHash}`;
+        gameFrame.src = url;
+      }
+      renderGamesUI();
+      notifyParent("screen_game_changed", { gameId: currentGame });
+    }
+
+    function selectGame(gameId) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (gameId && getConnectedControllers().length < 1) {
+        showLobbyError({ key: "screen.err_no_players" });
+        gameSelect.value = "";
+        return;
+      }
+      if (gameId) {
+        recentIds = [gameId, ...recentIds.filter((id) => id !== gameId)].slice(0, 12);
+        saveStoredList(RECENT_STORAGE_KEY, recentIds);
+      }
+      showLobbyError(null);
+      ws.send(JSON.stringify({ type: "select_game", gameId: gameId || null }));
+    }
+
+    function setPaused(paused, sendToFrame = true, source = "tv") {
+      isPaused = Boolean(paused);
+      btnPause.textContent = isPaused ? i18n.t("screen.resume") : i18n.t("screen.pause");
+      pauseBanner.classList.toggle("visible", isPaused);
+      if (pauseSourceEl) {
+        pauseSourceEl.textContent = isPaused && source === "phone" ? i18n.t("screen.paused_by_phone") : "";
+      }
+      if (sendToFrame && currentGame) {
+        postToGame({ action: isPaused ? "pause" : "resume" });
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: isPaused ? "pause" : "resume" }));
+        }
+      }
+    }
+
+    async function startScreenSession() {
+      wsDot.className = "dot warn";
+      try {
+        const res = await fetch("/api/rooms", { method: "POST" });
+        if (!res.ok) throw new Error(`POST /api/rooms failed (${res.status})`);
+        const alloc = await res.json();
+        roomCode = alloc.code;
+        rawCode = alloc.rawCode;
+        roomCodeEl.textContent = roomCode;
+        lobbyCodeEl.textContent = roomCode;
+        popoverCodeEl.textContent = roomCode;
+        renderQrCodes(rawCode);
+        connectWS(rawCode);
+      } catch (err) {
+        wsDot.className = "dot err";
+        roomCodeEl.textContent = i18n.t("screen.error_code");
+        console.error("Failed to allocate room:", err);
+      }
+    }
+
+    function connectWS(allocatedRawCode) {
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      ws = new WebSocket(`${proto}//${window.location.host}/ws?room=${encodeURIComponent(allocatedRawCode)}&role=screen`);
+
+      ws.addEventListener("open", () => {
+        wsDot.className = "dot live";
+        ws.send(JSON.stringify({ type: "ping_sync", t0: Date.now() }));
+        ws.send(JSON.stringify({
+          type: "create_room",
+          rawCode: allocatedRawCode,
+          uid: getOrCreateUid(),
+          language: i18n.getLang(),
+          venue: kioskVenue || "",
+        }));
+
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        heartbeatTimer = setInterval(() => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send("ping");
+          }
+        }, 30000);
+      });
+
+      ws.addEventListener("message", (evt) => {
+        if (evt.data === "pong") return;
+        let msg;
+        try {
+          msg = JSON.parse(evt.data);
+        } catch {
+          return;
+        }
+
+        if (msg.type === "pong_sync") {
+          const rtt = Date.now() - msg.t0;
+          serverTimeOffset = Math.round(msg.serverTime - (Date.now() - rtt / 2));
+          return;
+        }
+
+        if (msg.type === "lobby_nav") {
+          handleLobbyNav(msg.action, msg.query);
+          return;
+        }
+
+        if (msg.type === "error") {
+          if (msg.code === "NO_PLAYERS_IN_ROOM") {
+            showLobbyError({ key: "screen.err_no_players" });
+          } else if (msg.code === "MASTER_ONLY") {
+            showLobbyError({ key: "screen.err_master_only" });
+          } else if (msg.code === "NOT_ENOUGH_PLAYERS") {
+            showLobbyError({
+              key: "screen.err_not_enough_players",
+              vars: { required: msg.required || 2 },
+            });
+          } else if (msg.message) {
+            showLobbyError({ raw: msg.message });
+          }
+          renderGamesUI();
+          return;
+        }
+
+        if (msg.type === "room_created") {
+          roomCode = msg.code;
+          rawCode = msg.rawCode;
+          availableGames = msg.games || [];
+          devices = msg.devices || [];
+          if (msg.party) {
+            partyState = { ...partyState, ...msg.party };
+            if (msg.party.gauntlet) gauntletState = msg.party.gauntlet;
+            if (msg.party.gameVote) gameVoteState = msg.party.gameVote;
+          }
+          roomCodeEl.textContent = roomCode;
+          lobbyCodeEl.textContent = roomCode;
+          popoverCodeEl.textContent = roomCode;
+          renderQrCodes(rawCode);
+          mountGame(msg.gameId, msg.hash);
+          renderPlayers();
+          syncPartyBarUI();
+          renderTvGauntletOverlay();
+          if (isKiosk) refreshKioskLeaderboard();
+          notifyParent("room_created", { code: roomCode, rawCode, gameId: msg.gameId, games: availableGames });
+          return;
+        }
+
+        if (msg.type === "language_changed") {
+          if (devices[0]) devices[0].language = msg.language;
+          if (currentGame) {
+            clearTimeout(reloadFallbackTimer);
+            postToGame({
+              action: "update_translations",
+              language: msg.language,
+              translations: msg.translations || {},
+            });
+            reloadFallbackTimer = setTimeout(() => {
+              if (currentGame) {
+                gameFrame.src = `/games/${encodeURIComponent(currentGame)}/screen.html${currentHash}`;
+              }
+            }, 150);
+          }
+          return;
+        }
+
+        if (msg.type === "peer_joined") {
+          devices[msg.device_id] = msg.device_data;
+          renderPlayers();
+          syncPartyBarUI();
+          renderTvGauntletOverlay();
+          // Late joiner while paused: re-broadcast pause so the new phone shows the Pause overlay too
+          if (isPaused && currentGame && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "pause" }));
+          }
+          return;
+        }
+
+        if (msg.type === "peer_left") {
+          devices[msg.device_id] = undefined;
+          renderPlayers();
+          syncPartyBarUI();
+          renderTvGauntletOverlay();
+          return;
+        }
+
+        if (msg.type === "load_game") {
+          if (msg.party) {
+            partyState = { ...partyState, ...msg.party };
+            if (msg.party.gauntlet) gauntletState = msg.party.gauntlet;
+            if (msg.party.gameVote) gameVoteState = msg.party.gameVote;
+          }
+          gauntletSetupOpen = false;
+          mountGame(msg.gameId, msg.hash, msg.reason || "");
+          syncPartyBarUI();
+          renderTvGauntletOverlay();
+          if (isKiosk && !msg.gameId) refreshKioskLeaderboard();
+          return;
+        }
+
+        if (msg.type === "gauntlet_state") {
+          if (msg.gauntlet) gauntletState = msg.gauntlet;
+          syncPartyBarUI();
+          renderTvGauntletOverlay();
+          if (isKiosk && gauntletState && gauntletState.phase === "podium") refreshKioskLeaderboard();
+          return;
+        }
+
+        if (msg.type === "game_vote_state") {
+          if (msg.gameVote) gameVoteState = msg.gameVote;
+          renderTvGauntletOverlay();
+          return;
+        }
+
+        if (msg.type === "party_state") {
+          partyState = {
+            chaosEnabled: typeof msg.chaosEnabled === "boolean" ? msg.chaosEnabled : partyState.chaosEnabled,
+            splitBrainEnabled: typeof msg.splitBrainEnabled === "boolean" ? msg.splitBrainEnabled : partyState.splitBrainEnabled,
+            seatOffset: typeof msg.seatOffset === "number" ? msg.seatOffset : partyState.seatOffset,
+          };
+          syncPartyBarUI();
+          syncPartyToGameFrame();
+          return;
+        }
+
+        if (msg.type === "party_emoji") {
+          if (window.PartyFX) window.PartyFX.spawnEmoji(msg);
+          return;
+        }
+
+        if (msg.type === "party_cheer") {
+          if (window.PartyFX) window.PartyFX.spawnCheer(msg);
+          return;
+        }
+
+        if (msg.type === "party_sabotage_applied") {
+          if (window.PartyFX) window.PartyFX.triggerSabotage(msg);
+          if (msg.cardId === "flip_controls" || msg.cardId === "freeze_action") {
+            postToGame({
+              hostPartyBridge: "party_sabotage",
+              cardId: msg.cardId,
+              targetDeviceId: msg.targetDeviceId,
+              durationMs: msg.durationMs,
+              expiresAt: msg.expiresAt,
+            });
+          }
+          return;
+        }
+
+        if (msg.type === "sdk_ready_ack") {
+          devices = msg.devices || devices;
+          postToGame({
+            action: "ready",
+            device_id: msg.device_id,
+            code: msg.code,
+            devices: normalizeDevicesArray(msg.devices),
+            server_time_offset: serverTimeOffset,
+            translations: msg.translations,
+            gameConfiguration: msg.gameConfiguration,
+            gameSafeArea: msg.gameSafeArea,
+          });
+          renderPlayers();
+          return;
+        }
+
+        if (msg.type === "sdk_update") {
+          const normalized = msg.device_data ? normalizeDeviceForFrame(msg.device_data) : undefined;
+          devices[msg.device_id] = msg.device_data || undefined;
+          postToGame({
+            action: "update",
+            device_id: msg.device_id,
+            device_data: normalized,
+          });
+          if (currentGame) {
+            postToGame({ hostPartyBridge: "refresh_roster" });
+          }
+          renderPlayers();
+          return;
+        }
+
+        if (msg.type === "sdk_message") {
+          postToGame({
+            action: "message",
+            from: msg.from,
+            to: msg.to,
+            data: msg.data,
+          });
+          return;
+        }
+
+        if (msg.type === "sdk_post") {
+          // Phone controller (Master) paused / resumed the game -> mirror TV Pause overlay state
+          if (msg.payload && (msg.payload.action === "pause" || msg.payload.action === "resume")) {
+            if (currentGame) setPaused(msg.payload.action === "pause", false, "phone");
+          }
+          postToGame(msg.payload);
+          return;
+        }
+
+        if (msg.type === "immersive" && msg.value && msg.value.light) {
+          const { r, g, b } = msg.value.light;
+          hostBar.style.boxShadow = `0 2px 24px rgba(${r | 0}, ${g | 0}, ${b | 0}, 0.55)`;
+        }
+      });
+
+      ws.addEventListener("close", () => {
+        wsDot.className = "dot err";
+        if (heartbeatTimer) {
+          clearInterval(heartbeatTimer);
+          heartbeatTimer = null;
+        }
+      });
+    }
+
+    // Keyboard navigation fallback for TV Store on PC/Desktop
+    window.addEventListener("keydown", (e) => {
+      if (currentGame) {
+        // Esc on the TV toggles Pause (phones get the same Pause overlay with Resume / Room Lobby)
+        const tagG = (e.target && e.target.tagName) || "";
+        if (e.key === "Escape" && tagG !== "INPUT" && tagG !== "TEXTAREA" && tagG !== "SELECT") {
+          e.preventDefault();
+          setPaused(!isPaused);
+        }
+        return;
+      }
+      if (getConnectedControllers().length < 1) return;
+      const tag = (e.target && e.target.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      const map = {
+        ArrowUp: "up",
+        ArrowDown: "down",
+        ArrowLeft: "left",
+        ArrowRight: "right",
+        Enter: "select",
+        Escape: "back",
+      };
+      const action = map[e.key];
+      if (action) {
+        e.preventDefault();
+        handleLobbyNav(action);
+      }
+    });
+
+    // Esc must also pause when TV keyboard focus is inside the (same-origin) game iframe
+    gameFrame.addEventListener("load", () => {
+      let win;
+      try { win = gameFrame.contentWindow; if (!win || !win.document) return; } catch { return; }
+      try {
+        win.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape" || e.defaultPrevented || !currentGame) return;
+          const tag = (e.target && e.target.tagName) || "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+          // Let a game close its own open dialog with Esc first (e.g. 8-Ball modal-root)
+          const gameModal = win.document.querySelector("#modal-root:not(.hidden)");
+          if (gameModal) return;
+          setPaused(!isPaused);
+        });
+      } catch {}
+    });
+
+    // Bridge Game Iframe <-> Durable Object WS AND handle Simulator parent commands
+    window.addEventListener("message", (event) => {
+      const data = event.data;
+      if (!data || typeof data !== "object") return;
+
+      if (event.source === window.parent && data.hostCmd) {
+        if (data.hostCmd === "select_game") selectGame(data.gameId);
+        if (data.hostCmd === "toggle_pause") setPaused(!isPaused);
+        if (data.hostCmd === "toggle_qr") setQrPopoverVisible(!qrPopover.classList.contains("visible"));
+        if (data.hostCmd === "set_language" && data.language) {
+          handleLanguageSwitch(data.language, true);
+        }
+        return;
+      }
+
+      if (event.source !== gameFrame.contentWindow) return;
+
+      if (data.hostPartyRequest === "sync_state") {
+        syncPartyToGameFrame();
+        return;
+      }
+
+      if (data.action === "translations_applied") {
+        clearTimeout(reloadFallbackTimer);
+        return;
+      }
+
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+      if (data.action === "ready") {
+        ws.send(JSON.stringify({
+          type: "sdk_ready",
+          version: data.version,
+          device_motion: data.device_motion,
+          synchronize_time: data.synchronize_time,
+          silencePlayers: data.silencePlayers,
+          supportsNativeGameSizing: data.supportsNativeGameSizing,
+          location: data.location,
+          translation: data.translation,
+        }));
+      } else if (data.action === "message") {
+        ws.send(JSON.stringify({
+          type: "sdk_message",
+          to: data.to,
+          data: data.data,
+        }));
+      } else if (data.action === "set") {
+        if (data.key === "ga" || data.key === "download_progress" || data.key === "load_stats" || data.key === "orientation") {
+          return;
+        }
+        ws.send(JSON.stringify({
+          type: "sdk_set",
+          key: data.key,
+          value: data.value,
+        }));
+      } else if (data.action === "event") {
+        ws.send(JSON.stringify({
+          type: "sdk_event",
+          eventType: data.type,
+          data: data.data,
+        }));
+      }
+    });
+
+    i18n.mountToggle(document.getElementById("lang-toggle"), (nextLang) => {
+      handleLanguageSwitch(nextLang, true);
+    });
+
+    const toggleQr = () => setQrPopoverVisible(!qrPopover.classList.contains("visible"));
+    btnQr.addEventListener("click", toggleQr);
+    roomBadge.addEventListener("click", toggleQr);
+    btnCloseQr.addEventListener("click", () => setQrPopoverVisible(false));
+
+    const copyJoinLink = (btnEl) => {
+      if (!joinUrl) return;
+      navigator.clipboard?.writeText(joinUrl).catch(() => {});
+      btnEl.textContent = i18n.t("common.copied");
+      setTimeout(() => { btnEl.textContent = i18n.t("screen.copy_join_link"); }, 1200);
+    };
+    btnCopyJoin.addEventListener("click", () => copyJoinLink(btnCopyJoin));
+    btnLobbyCopy.addEventListener("click", () => copyJoinLink(btnLobbyCopy));
+
+    btnFeaturedPlay.addEventListener("click", () => {
+      const featured = getFeaturedGame();
+      if (featured && !btnFeaturedPlay.disabled) selectGame(featured.id);
+    });
+    btnDetailPlay.addEventListener("click", () => {
+      const focused = getFocusedGame();
+      if (focused && !btnDetailPlay.disabled) selectGame(focused.id);
+    });
+
+    const scrollShelfBy = (row, dir) => {
+      if (!row) return;
+      const step = Math.max(320, Math.round(row.clientWidth * 0.72));
+      row.scrollBy({ left: dir * step, behavior: "smooth" });
+    };
+    if (btnLobbyPrev) btnLobbyPrev.addEventListener("click", () => scrollShelfBy(lobbyGrid, -1));
+    if (btnLobbyNext) btnLobbyNext.addEventListener("click", () => scrollShelfBy(lobbyGrid, 1));
+    if (btnFavPrev) btnFavPrev.addEventListener("click", () => scrollShelfBy(favoritesGrid, -1));
+    if (btnFavNext) btnFavNext.addEventListener("click", () => scrollShelfBy(favoritesGrid, 1));
+    lobbyGrid.addEventListener("scroll", syncShelfScrollButtons, { passive: true });
+    favoritesGrid.addEventListener("scroll", syncShelfScrollButtons, { passive: true });
+    window.addEventListener("resize", syncShelfScrollButtons);
+
+    if (tvStoreSearch) {
+      tvStoreSearch.addEventListener("input", () => {
+        storeSearchQuery = tvStoreSearch.value;
+        storeIndex = 0;
+        storeShelf = 0;
+        if (getConnectedControllers().length >= 1 && !currentGame) {
+          storeView = "browse";
+          storeFocusArea = "catalog";
+        }
+        renderGamesUI();
+        updateStoreDetailsAndFocus(false);
+      });
+      tvStoreSearch.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          storeSearchQuery = "";
+          tvStoreSearch.value = "";
+          tvStoreSearch.blur();
+          storeIndex = 0;
+          renderGamesUI();
+          updateStoreDetailsAndFocus(false);
+        }
+      });
+    }
+    if (btnTvSearchClear) {
+      btnTvSearchClear.addEventListener("click", () => {
+        storeSearchQuery = "";
+        if (tvStoreSearch) {
+          tvStoreSearch.value = "";
+          tvStoreSearch.focus();
+        }
+        storeIndex = 0;
+        renderGamesUI();
+        updateStoreDetailsAndFocus(false);
+      });
+    }
+
+    btnBackLobby.addEventListener("click", () => selectGame(null));
+    gameSelect.addEventListener("change", () => selectGame(gameSelect.value));
+    if (btnPartyChaos) {
+      btnPartyChaos.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "party_config", chaosEnabled: !partyState.chaosEnabled }));
+        }
+      });
+    }
+    if (btnPartyRotate) {
+      btnPartyRotate.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "party_rotate_seats" }));
+        }
+      });
+    }
+    if (btnPartyGauntlet) {
+      btnPartyGauntlet.addEventListener("click", () => {
+        gauntletSetupOpen = true;
+        renderTvGauntletOverlay();
+      });
+    }
+    if (btnPartyVote) {
+      btnPartyVote.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "game_vote_start" }));
+        }
+      });
+    }
+    if (btnPartyWheel) {
+      btnPartyWheel.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "party_wheel_open", open: true }));
+        }
+      });
+    }
+    if (btnGauntletEndRound) {
+      btnGauntletEndRound.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: "gauntlet_end_round" }));
+        }
+      });
+    }
+    btnPause.addEventListener("click", () => setPaused(!isPaused));
+    btnResumeOverlay.addEventListener("click", () => setPaused(false));
+    if (btnPauseLobby) btnPauseLobby.addEventListener("click", () => selectGame(null));
+    btnFullscreen.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+
+    applyHostLanguageUI();
+    startScreenSession();
+  </script>
+</body>
+</html>
