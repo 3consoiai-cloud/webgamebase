@@ -183,10 +183,10 @@
     ctx.globalAlpha = 1;
 
     // 2. Top Brand Pill + Title
-    const hostLabel = ((global.location && global.location.host) || "").trim().toUpperCase() || "AIRCONSOLE";
+    const hostLabel = ((global.location && global.location.host) || "").trim().toUpperCase() || "GAMEHUB";
     const brandText = opts.venueName
-      ? `🏪 ${opts.venueName}  •  AIRCONSOLE PARTY`
-      : `AIRCONSOLE PARTY  •  ${hostLabel}`;
+      ? `🏪 ${opts.venueName}  •  GAMEHUB PARTY`
+      : `GAMEHUB PARTY  •  ${hostLabel}`;
     ctx.font = '800 22px "Inter", "Segoe UI", system-ui, sans-serif';
     const bw = Math.min(W - 120, ctx.measureText(brandText).width + 56);
     roundRect(ctx, (W - bw) / 2, 54, bw, 50, 25);
@@ -378,8 +378,8 @@
 
   async function downloadOrShare(opts = {}) {
     const dataUrl = await renderPosterDataUrl(opts);
-    global.__AC_LAST_WINNER_CARD__ = dataUrl;
-    const filename = opts.filename || "airconsole-party-winner.png";
+    global.__GAME_LAST_WINNER_CARD__ = dataUrl;
+    const filename = opts.filename || "gamehub-party-winner.png";
 
     // Only invoke native Web Share sheet on real mobile browsers; desktop browsers download PNG directly
     const isMobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test((navigator && navigator.userAgent) || "");
@@ -390,7 +390,7 @@
         const file = new File([blob], filename, { type: "image/png" });
         if (!navigator.canShare || navigator.canShare({ files: [file] })) {
           await navigator.share({
-            title: opts.title || "AirConsole Party Winner",
+            title: opts.title || "GameHub Party Winner",
             files: [file],
           });
           return { ok: true, shared: true, dataUrl };

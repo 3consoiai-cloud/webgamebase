@@ -1,8 +1,8 @@
-/* Shared EN / VI i18n runtime for AirConsole Cloudflare Workers Host */
+/* Shared EN / VI i18n runtime for GameHub Cloudflare Workers Host */
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "ac_lang";
+  const STORAGE_KEY = "gamehub_lang";
 
   const DICT = {
     en: {
@@ -39,8 +39,8 @@
       "ctrl.badge_sensor": "Motion",
 
       // Launcher (index.html)
-      "launcher.title": "AirConsole Edge Host",
-      "launcher.subtitle": "Cloudflare Workers + SQLite Durable Objects + Unmodified AirConsole 1.12.0 SDK",
+      "launcher.title": "GameHub Edge Host",
+      "launcher.subtitle": "Cloudflare Workers + SQLite Durable Objects + self-hosted WebSocket rooms",
       "launcher.status_online": "Edge Runtime Online",
       "launcher.status_offline": "Offline / Error",
       "launcher.sim_badge": "Instant Dev Testing",
@@ -69,7 +69,7 @@
       "launcher.game_room_badge": "Select inside room to play",
 
       // Screen Host (host-screen.html)
-      "screen.page_title": "AirConsole Screen Host — Cloudflare Edge",
+      "screen.page_title": "GameHub Screen Host — Cloudflare Edge",
       "screen.code_label": "CODE",
       "screen.qr_btn": "QR Join",
       "screen.qr_title": "Show Phone QR Code",
@@ -124,7 +124,7 @@
       "screen.btn_end_round": "🏁 End Round",
 
       // Controller Host (host-controller.html)
-      "ctrl.page_title": "AirConsole Controller — Cloudflare Edge",
+      "ctrl.page_title": "GameHub Controller — Cloudflare Edge",
       "ctrl.disconnected": "Disconnected",
       "ctrl.connecting": "Connecting…",
       "ctrl.error": "Error",
@@ -178,8 +178,8 @@
       "ctrl.pause_game": "⏸ Pause Game",
 
       // Simulator (simulator.html)
-      "sim.page_title": "AirConsole Cloudflare Simulator — 1 Screen + 2 Controllers",
-      "sim.brand": "AirConsole Workers Simulator",
+      "sim.page_title": "GameHub Cloudflare Simulator — 1 Screen + 2 Controllers",
+      "sim.brand": "GameHub Workers Simulator",
       "sim.badge_do": "Durable Objects + SQLite",
       "sim.room_creating": "Room: creating…",
       "sim.room_label": "Room: {code}",
@@ -232,8 +232,8 @@
       "ctrl.badge_sensor": "Cảm biến",
 
       // Launcher (index.html)
-      "launcher.title": "AirConsole Edge Host",
-      "launcher.subtitle": "Cloudflare Workers + SQLite Durable Objects + SDK AirConsole 1.12.0 nguyên bản",
+      "launcher.title": "GameHub Edge Host",
+      "launcher.subtitle": "Cloudflare Workers + SQLite Durable Objects + WebSocket room tự host",
       "launcher.status_online": "Hệ thống Edge đang hoạt động",
       "launcher.status_offline": "Ngoại tuyến / Lỗi",
       "launcher.sim_badge": "Kiểm thử nhanh",
@@ -262,7 +262,7 @@
       "launcher.game_room_badge": "Vào phòng để chọn và chơi",
 
       // Screen Host (host-screen.html)
-      "screen.page_title": "Màn hình AirConsole — Cloudflare Edge",
+      "screen.page_title": "Màn hình GameHub — Cloudflare Edge",
       "screen.code_label": "MÃ PHÒNG",
       "screen.qr_btn": "Mã QR",
       "screen.qr_title": "Hiện mã QR cho điện thoại",
@@ -317,7 +317,7 @@
       "screen.btn_end_round": "🏁 Chốt Vòng",
 
       // Controller Host (host-controller.html)
-      "ctrl.page_title": "Tay cầm AirConsole — Cloudflare Edge",
+      "ctrl.page_title": "Tay cầm GameHub — Cloudflare Edge",
       "ctrl.disconnected": "Đã ngắt kết nối",
       "ctrl.connecting": "Đang kết nối…",
       "ctrl.error": "Lỗi",
@@ -371,8 +371,8 @@
       "ctrl.pause_game": "⏸ Tạm dừng",
 
       // Simulator (simulator.html)
-      "sim.page_title": "Trình mô phỏng AirConsole Cloudflare — 1 Màn hình + 2 Tay cầm",
-      "sim.brand": "Mô phỏng AirConsole Workers",
+      "sim.page_title": "Trình mô phỏng GameHub Cloudflare — 1 Màn hình + 2 Tay cầm",
+      "sim.brand": "Mô phỏng GameHub Workers",
       "sim.badge_do": "Durable Objects + SQLite",
       "sim.room_creating": "Phòng: đang tạo…",
       "sim.room_label": "Phòng: {code}",
@@ -637,7 +637,7 @@
     document.documentElement.lang = currentLang;
   }
 
-  global.AC_I18N = {
+  global.GAME_I18N = {
     getLang: () => currentLang,
     normalizeLang,
     setLang,

@@ -1,7 +1,7 @@
 /**
  * SpectatorDeck — Reusable Chaos Director UI for Spectators
- * Mounted inside portal controllers (gamepad/racing/trackpad) when role === "spectator"
- * AND inside host-controller.html modal when spectating native AirConsole games.
+ * Mounted inside controller views when role === "spectator"
+ * and inside the host controller modal for spectator play.
  */
 (function (global) {
   "use strict";

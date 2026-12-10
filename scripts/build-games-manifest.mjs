@@ -13,7 +13,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 const GAMES_DIR = path.join(ROOT_DIR, "public", "games");
-const PORTAL_GAMES_FILE = path.join(ROOT_DIR, "src", "portal-games.json");
 const OUTPUT_FILE = path.join(ROOT_DIR, "public", "api", "games.json");
 
 function resolveGameAssetUrl(dir, id, explicitPath, fallbacks) {
@@ -62,7 +61,7 @@ function buildGamesManifest() {
       const defaultName =
         meta.name ||
         id.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-      const defaultDesc = meta.description || "AirConsole HTML5 Game";
+      const defaultDesc = meta.description || "HTML5 Browser Game";
 
       const name_i18n =
         meta.name_i18n && typeof meta.name_i18n === "object"
@@ -103,49 +102,6 @@ function buildGamesManifest() {
         screenUrl: `/games/${encodeURIComponent(id)}/screen.html`,
         controllerUrl: `/games/${encodeURIComponent(id)}/controller.html`,
       });
-    }
-  }
-
-  // Merge zero-copy portal games from src/portal-games.json (local games take precedence on duplicate id)
-  if (fs.existsSync(PORTAL_GAMES_FILE)) {
-    try {
-      const portalCfg = JSON.parse(fs.readFileSync(PORTAL_GAMES_FILE, "utf8"));
-      const defaultOrigin = String(portalCfg.portalOrigin || "").trim().replace(/\/+$/, "");
-      const existingIds = new Set(games.map((g) => g.id));
-      for (const pg of Array.isArray(portalCfg.games) ? portalCfg.games : []) {
-        const pgOrigin = String((pg && pg.portalOrigin) || defaultOrigin).trim().replace(/\/+$/, "");
-        if (!pg || !pg.id || !/^https?:\/\//i.test(pgOrigin) || existingIds.has(pg.id)) continue;
-        const cleanCover = pg.portalCover ? String(pg.portalCover).replace(/^\/+/, "") : "";
-        const coverUrl = cleanCover
-          ? `/portal-assets/${encodeURIComponent(pg.id)}/${cleanCover}`
-          : null;
-        games.push({
-          id: pg.id,
-          name: pg.name || pg.id,
-          name_i18n: pg.name_i18n || { en: pg.name || pg.id },
-          description: pg.description || "Portal HTML5 Game",
-          description_i18n: pg.description_i18n || { en: pg.description || "Portal HTML5 Game" },
-          author: pg.author || "Portal Game",
-          minPlayers: Number(pg.minPlayers) || 1,
-          maxPlayers: Number(pg.maxPlayers) || 4,
-          orientation: pg.orientation || "landscape",
-          accent: pg.accent || "#35c255",
-          iconUrl: coverUrl,
-          backgroundUrl: coverUrl,
-          tags: Array.isArray(pg.tags) ? pg.tags : ["Portal"],
-          hasTranslation: false,
-          source: "portal",
-          portalSlug: String(pg.portalSlug || "").replace(/^\/+|\/+$/g, ""),
-          engine: pg.engine || "html5",
-          controllerTemplate: pg.controllerTemplate || "gamepad",
-          splitBrain: Boolean(pg.splitBrain && pg.splitBrain.enabled),
-          hasSensor: Boolean(pg.sensorConfig && (pg.sensorConfig.gyroSteer || pg.sensorConfig.shakeAction || pg.sensorConfig.voiceJump)),
-          screenUrl: `/games/${encodeURIComponent(pg.id)}/screen.html`,
-          controllerUrl: `/games/${encodeURIComponent(pg.id)}/controller.html`,
-        });
-      }
-    } catch (err) {
-      console.warn("[build-games] Warning: invalid src/portal-games.json:", err.message);
     }
   }
 

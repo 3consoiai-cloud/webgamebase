@@ -1,215 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
-import portalGamesRegistry from "./portal-games.json";
 
 /**
- * AirConsole-Compatible Host on Cloudflare Workers + SQLite Durable Objects
+ * Self-hosted browser game platform on Cloudflare Workers + SQLite Durable Objects
  * Zero external runtime dependencies — clean ES Modules.
  */
-
-function normalizePortalOrigin(raw) {
-  const s = String(raw || "").trim().replace(/\/+$/, "");
-  return /^https?:\/\//i.test(s) ? s : "";
-}
-
-function getPortalGameOrigin(game, defaultOrigin = "") {
-  return normalizePortalOrigin((game && game.portalOrigin) || defaultOrigin);
-}
-
-function getPortalUpstreamPrefix(game, defaultOrigin = "") {
-  const origin = getPortalGameOrigin(game, defaultOrigin);
-  if (!origin) return "";
-  const rawSlug = String((game && game.portalSlug) || "").trim().replace(/^\/+|\/+$/g, "");
-  if (!rawSlug) return origin;
-  const encodedSlug = rawSlug
-    .split("/")
-    .filter(Boolean)
-    .map((seg) => encodeURIComponent(seg))
-    .join("/");
-  return encodedSlug ? `${origin}/${encodedSlug}` : origin;
-}
-
-const PORTAL_ORIGIN = normalizePortalOrigin(portalGamesRegistry?.portalOrigin);
-const PORTAL_GAMES_BY_ID = new Map();
-const PORTAL_ALLOWED_COVERS = new Map();
-for (const pg of Array.isArray(portalGamesRegistry?.games) ? portalGamesRegistry.games : []) {
-  const origin = getPortalGameOrigin(pg, PORTAL_ORIGIN);
-  if (!pg || !pg.id || !origin) continue;
-  PORTAL_GAMES_BY_ID.set(pg.id, pg);
-  if (pg.portalCover) {
-    const cleanCover = String(pg.portalCover).replace(/^\/+/, "");
-    if (cleanCover) {
-      const upstreamCoverUrl = `${origin}/${cleanCover}`;
-      const coverEntry = { url: upstreamCoverUrl, game: pg };
-      PORTAL_ALLOWED_COVERS.set(`${pg.id}/${cleanCover}`, coverEntry);
-      if (!PORTAL_ALLOWED_COVERS.has(cleanCover)) {
-        PORTAL_ALLOWED_COVERS.set(cleanCover, coverEntry);
-      }
-    }
-  }
-}
-
-async function fetchPortalUpstream(env, game, upstreamUrl, init = {}) {
-  const bindingName = game && typeof game.serviceBinding === "string" ? game.serviceBinding : "";
-  const svc = bindingName && env ? env[bindingName] : null;
-  if (svc && typeof svc.fetch === "function") {
-    try {
-      const svcInit = {
-        method: init.method || "GET",
-        headers: init.headers,
-      };
-      const svcRes = await svc.fetch(new Request(upstreamUrl, svcInit));
-      if (svcRes.status !== 503) {
-        return svcRes;
-      }
-      // In `wrangler dev --local`, unbound service bindings return 503; fall back to public HTTPS fetch.
-      try {
-        await svcRes.body?.cancel();
-      } catch {}
-    } catch {
-      // Fallback to public HTTPS fetch when local dev service binding is unavailable
-    }
-  }
-  return fetch(upstreamUrl, init);
-}
-
-function safeInlineJson(obj) {
-  return JSON.stringify(obj)
-    .replace(/</g, "\\u003c")
-    .replace(/>/g, "\\u003e")
-    .replace(/&/g, "\\u0026")
-    .replace(/\u2028/g, "\\u2028")
-    .replace(/\u2029/g, "\\u2029");
-}
-
-function buildPortalHeadInject(game) {
-  const safeCfg = safeInlineJson(game);
-  const upstreamPrefix = getPortalUpstreamPrefix(game, PORTAL_ORIGIN);
-  const vpsBase = game.useVpsAssetBase && upstreamPrefix
-    ? `window.__VPS_ASSET_BASE__=${safeInlineJson(`${upstreamPrefix}/`)};` +
-      `(function(){var o=window.fetch;if(typeof o!=="function")return;var p=window.__VPS_ASSET_BASE__,l="/games/"+encodeURIComponent(window.AC_PORTAL_GAME.id)+"/";window.fetch=function(i,n){try{var u=typeof i==="string"?i:(i&&i.url)||"";if(u.indexOf(p)===0){var r=u.slice(p.length);if(/^api\\/(assets\\/manifest|save)(\\?|$)/.test(r))return o.call(this,l+r,n);var sh=(n&&n.headers)||(i&&i.headers);if(sh){var h=new Headers(sh);if(h.has("cache-control")||h.has("pragma")){h.delete("cache-control");h.delete("pragma");return o.call(this,u,Object.assign({},n||{},{headers:h,cache:(n&&n.cache)||"no-store"}));}}}}catch(e){}return o.call(this,i,n);};})();`
-    : "";
-  return (
-    `<base href="/games/${encodeURIComponent(game.id)}/">` +
-    `<script>window.AC_PORTAL_GAME=${safeCfg};${vpsBase}</script>` +
-    `<script src="/api/airconsole-1.12.0.js"></script>`
-  );
-}
-
-async function handlePortalGameRequest(request, env, url, game, subPath) {
-  const cleanSub = String(subPath || "").replace(/^\/+/, "");
-  let decodedSub = cleanSub;
-  try {
-    decodedSub = decodeURIComponent(cleanSub);
-  } catch {
-    return withSecurityHeaders(new Response("Bad Request", { status: 400 }), url);
-  }
-  if (decodedSub.includes("..") || decodedSub.includes("\\")) {
-    return withSecurityHeaders(new Response("Forbidden", { status: 403 }), url);
-  }
-
-  // 1. Generic AirConsole Controller Template injected with game config
-  if (cleanSub === "controller.html") {
-    const tpl = ["gamepad", "racing", "trackpad", "fps", "billiards"].includes(game.controllerTemplate)
-      ? game.controllerTemplate
-      : "gamepad";
-    const tplRes = await fetchStaticAsset(env, `/bridges/controllers/${tpl}.html`);
-    if (!tplRes.ok) {
-      return withSecurityHeaders(new Response("Controller template missing", { status: 500 }), url);
-    }
-    const rewritten = new HTMLRewriter()
-      .on("head", {
-        element(el) {
-          el.prepend(`<script>window.AC_PORTAL_GAME=${safeInlineJson(game)};</script>`, { html: true });
-        },
-      })
-      .transform(tplRes);
-    return withSecurityHeaders(rewritten, url, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-cache",
-    });
-  }
-
-  // 2. Proxied Portal Screen HTML + HTMLRewriter injection (AirConsole SDK + Universal Bridge)
-  const upstreamPrefix = getPortalUpstreamPrefix(game, PORTAL_ORIGIN);
-  if (cleanSub === "screen.html" || cleanSub === "") {
-    if (!upstreamPrefix) {
-      return withSecurityHeaders(new Response("Portal Game Upstream Misconfigured", { status: 502 }), url);
-    }
-    const upstreamUrl = `${upstreamPrefix}/`;
-    const upstreamRes = await fetchPortalUpstream(env, game, upstreamUrl, {
-      headers: {
-        Accept: "text/html,application/xhtml+xml,*/*;q=0.8",
-        "User-Agent": request.headers.get("User-Agent") || "Mozilla/5.0 AirConsoleProxy",
-      },
-      cf: { cacheTtl: 60, cacheEverything: false },
-    });
-    if (!upstreamRes.ok) {
-      return withSecurityHeaders(
-        new Response(`Upstream portal game unavailable (${upstreamRes.status})`, { status: 502 }),
-        url
-      );
-    }
-    const headHtml = buildPortalHeadInject(game);
-    const rewritten = new HTMLRewriter()
-      .on("head", {
-        element(el) {
-          el.prepend(headHtml, { html: true });
-        },
-      })
-      .on("body", {
-        element(el) {
-          el.append('<script src="/bridges/airconsole-portal-bridge.js"></script>', { html: true });
-        },
-      })
-      .transform(upstreamRes);
-    return withSecurityHeaders(rewritten, url, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-cache",
-      "Content-Encoding": null,
-      "Content-Length": null,
-      "Content-Security-Policy": null,
-      "X-Frame-Options": null,
-    });
-  }
-
-  // 3. Portal wrapper internal API stubs (avoid 404/405 console noise inside AirConsole iframe)
-  if (cleanSub === "api/assets/manifest") {
-    return jsonResponse({ revision: 0, overrideCount: 0, overrides: {} }, url, 200, {
-      "Cache-Control": "public, max-age=60",
-    });
-  }
-  if (cleanSub === "api/save") {
-    return jsonResponse({ ok: true, data: null }, url, 200);
-  }
-
-  // 4. Transparent Edge Proxy for all remaining relative assets (CSS, JS, WASM, SWF, locales, images)
-  if (!upstreamPrefix) {
-    return withSecurityHeaders(new Response("Portal Game Upstream Misconfigured", { status: 502 }), url);
-  }
-  const upstreamAssetUrl = `${upstreamPrefix}/${cleanSub}${url.search}`;
-  const upstreamRes = await fetchPortalUpstream(env, game, upstreamAssetUrl, {
-    method: request.method === "HEAD" ? "HEAD" : "GET",
-    headers: {
-      Accept: request.headers.get("Accept") || "*/*",
-    },
-    cf: { cacheTtl: 3600, cacheEverything: true },
-  });
-  if (!upstreamRes.ok) {
-    return withSecurityHeaders(
-      new Response("Portal Asset Not Found", { status: upstreamRes.status }),
-      url
-    );
-  }
-  const ct = upstreamRes.headers.get("Content-Type") || getGameAssetHeaders(cleanSub)["Content-Type"] || "application/octet-stream";
-  return withSecurityHeaders(upstreamRes, url, {
-    "Content-Type": ct,
-    "Cache-Control": "public, max-age=3600",
-    "Content-Encoding": null,
-    "Content-Length": null,
-    "Content-Security-Policy": null,
-    "X-Frame-Options": null,
-  });
-}
 
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
 const MAX_WS_PAYLOAD_BYTES = 256 * 1024; // 256 KiB
@@ -389,7 +183,7 @@ function buildGauntletRounds(presetId, games, playerCount, customRounds) {
     return out;
   };
   if (presetId === "mega_5") {
-    return pickFromPreferred(["evowars", "8-ball-pool-billiards-multiplayer", "demo-arena"], 5);
+    return pickFromPreferred([], 5);
   }
   if (presetId === "random_4") {
     const pool = eligible.map((g) => g.id);
@@ -399,7 +193,7 @@ function buildGauntletRounds(presetId, games, playerCount, customRounds) {
     }
     return pool.slice(0, Math.min(4, pool.length));
   }
-  return pickFromPreferred(["evowars", "8-ball-pool-billiards-multiplayer", "demo-arena"], 3);
+  return pickFromPreferred([], 3);
 }
 
 function computeGauntletLeaderboardAndAwards(room, party, lang) {
@@ -580,7 +374,7 @@ function isMobileUserAgent(ua) {
 function withSecurityHeaders(response, url, extraHeaders = {}) {
   const headers = new Headers(response.headers);
   headers.set("X-Content-Type-Options", "nosniff");
-  // MUST NOT be "no-referrer" because airconsole-1.12.0.js inspects document.referrer!
+  // Preserve the site origin so embedded game assets remain debuggable.
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (url.protocol === "https:") {
     headers.set(
@@ -641,7 +435,7 @@ async function loadGamesManifest(env) {
   return games;
 }
 
-const ADMIN_COOKIE_NAME = "ac_admin_session";
+const ADMIN_COOKIE_NAME = "gamehub_admin_session";
 const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
 const ADMIN_CATEGORIES = new Set(["action", "racing", "fps", "board", "casual", "multiplayer"]);
 
@@ -797,11 +591,13 @@ async function handleAdminApi(request, env, url) {
     if (sourceManifest.id && String(sourceManifest.id).toLowerCase() !== id) return jsonResponse({ error: "ID trong game.json phải trùng ID nhập trên form." }, url, 400);
 
     const requiresRoom = maxPlayers >= 2;
-    if (requiresRoom && (!byPath.has("screen.html") || !byPath.has("controller.html"))) {
-      return jsonResponse({ error: "Game từ 2 người trở lên cần có screen.html và controller.html ở cấp gốc." }, url, 400);
+    const hasStandalonePlayer = byPath.has("player.html");
+    const hasRoomBundle = byPath.has("screen.html") && byPath.has("controller.html");
+    if (requiresRoom && !hasRoomBundle) {
+      return jsonResponse({ error: "Game từ 2 người trở lên phải có screen.html và controller.html để trình duyệt làm screen và điện thoại làm controller." }, url, 400);
     }
-    if (!requiresRoom && !byPath.has("player.html")) {
-      return jsonResponse({ error: "Game một người cần có player.html ở cấp gốc để chơi trực tiếp." }, url, 400);
+    if (!requiresRoom && !hasStandalonePlayer) {
+      return jsonResponse({ error: "Game một người cần có player.html để chơi trực tiếp trên trình duyệt." }, url, 400);
     }
 
     const staticResponse = await fetchStaticAsset(env, "/api/games.json");
@@ -824,9 +620,10 @@ async function handleAdminApi(request, env, url) {
       requiresRoom,
       inputModes: [...new Set(form.getAll("inputModes").map((mode) => String(mode)).filter((mode) => ["keyboard", "mouse", "touch", "controller"].includes(mode)))],
       hasTranslation: byPath.has("translation.json"),
-      playerUrl: requiresRoom ? null : `/games/${encodeURIComponent(id)}/player.html`,
-      screenUrl: requiresRoom ? `/games/${encodeURIComponent(id)}/screen.html` : null,
-      controllerUrl: requiresRoom ? `/games/${encodeURIComponent(id)}/controller.html` : null,
+      // player.html is only exposed as a direct entry point for single-player games.
+      playerUrl: !requiresRoom && hasStandalonePlayer ? `/games/${encodeURIComponent(id)}/player.html` : null,
+      screenUrl: hasRoomBundle ? `/games/${encodeURIComponent(id)}/screen.html` : null,
+      controllerUrl: hasRoomBundle ? `/games/${encodeURIComponent(id)}/controller.html` : null,
       enabled, createdAt: Date.now(), updatedAt: Date.now(),
     };
 
@@ -1040,7 +837,7 @@ function computeRankedHighScores(bucket, requestedUids, ranks, total, top) {
         ? entry.nicknames
         : [entry.nickname || "Player"],
       timestamp: entry.timestamp || Math.floor(Date.now() / 1000),
-      relationship: isRequested ? "requested" : "airconsole",
+      relationship: isRequested ? "requested" : "self_hosted",
       location_country_code: "CF",
       location_country_name: "Cloudflare Edge",
       location_region_code: "EDGE",
@@ -1712,7 +1509,7 @@ export class GameRoomDO extends DurableObject {
   _checkMessageRateLimit(socketId) {
     const maxPerSec = Math.max(
       1,
-      parseInt(this.env.MSG_RATE_LIMIT_PER_SEC || "30", 10) || 30
+      parseInt(this.env.MSG_RATE_LIMIT_PER_SEC || "120", 10) || 120
     );
     const now = Date.now();
     const cutoff = now - 1000;
@@ -2125,13 +1922,13 @@ export class GameRoomDO extends DurableObject {
         room.paused = msg.type === "pause";
         await this._saveRoom(room);
         this._broadcast(
-          { type: "sdk_post", payload: { action: msg.type } },
+          { type: "game_post", payload: { action: msg.type } },
           att.deviceId
         );
         break;
       }
 
-      case "sdk_ready": {
+      case "game_ready": {
         const room = await this._loadRoom();
         const deviceId = att.deviceId;
         if (!room || deviceId === null || !room.devices[deviceId]) return;
@@ -2154,7 +1951,7 @@ export class GameRoomDO extends DurableObject {
           : undefined;
 
         this._sendJson(ws, {
-          type: "sdk_ready_ack",
+          type: "game_ready_ack",
           device_id: deviceId,
           code: room.code,
           devices: serializeDevicesArray(room),
@@ -2169,7 +1966,7 @@ export class GameRoomDO extends DurableObject {
 
         this._broadcast(
           {
-            type: "sdk_update",
+            type: "game_update",
             device_id: deviceId,
             device_data: cloneDeviceForWire(dev),
           },
@@ -2178,7 +1975,7 @@ export class GameRoomDO extends DurableObject {
         break;
       }
 
-      case "sdk_message": {
+      case "game_message": {
         const room = await this._loadRoom();
         const deviceId = att.deviceId;
         if (!room || deviceId === null) return;
@@ -2191,7 +1988,7 @@ export class GameRoomDO extends DurableObject {
         if (to === undefined || to === null) {
           this._broadcast(
             {
-              type: "sdk_message",
+              type: "game_message",
               from: deviceId,
               to: undefined,
               data: msg.data,
@@ -2200,7 +1997,7 @@ export class GameRoomDO extends DurableObject {
           );
         } else {
           this._sendToDevice(Number(to), {
-            type: "sdk_message",
+            type: "game_message",
             from: deviceId,
             to: Number(to),
             data: msg.data,
@@ -2209,7 +2006,7 @@ export class GameRoomDO extends DurableObject {
         break;
       }
 
-      case "sdk_set": {
+      case "game_set": {
         const room = await this._loadRoom();
         const deviceId = att.deviceId;
         if (!room || deviceId === null || !room.devices[deviceId]) return;
@@ -2221,7 +2018,7 @@ export class GameRoomDO extends DurableObject {
           await this._saveRoom(room);
           this._broadcast(
             {
-              type: "sdk_update",
+              type: "game_update",
               device_id: deviceId,
               device_data: cloneDeviceForWire(dev, { _is_custom_update: 1 }),
             },
@@ -2233,7 +2030,7 @@ export class GameRoomDO extends DurableObject {
             await this._saveRoom(room);
             this._broadcast(
               {
-                type: "sdk_update",
+                type: "game_update",
                 device_id: 0,
                 device_data: cloneDeviceForWire(dev, { _is_players_update: 1 }),
               },
@@ -2300,7 +2097,7 @@ export class GameRoomDO extends DurableObject {
           const uids = value && Array.isArray(value.uids) ? value.uids : [];
           const data = await this._platformStore().getPersistent(gameKey, uids);
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "persistentrequest", data },
           });
         } else if (key === "persistentstore") {
@@ -2314,7 +2111,7 @@ export class GameRoomDO extends DurableObject {
             value ? value.value : undefined
           );
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "persistentstore", uid },
           });
         } else if (key === "highscore") {
@@ -2342,7 +2139,7 @@ export class GameRoomDO extends DurableObject {
           });
 
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "highscore", highscore: storedRecord },
           });
         } else if (key === "highscores") {
@@ -2359,24 +2156,24 @@ export class GameRoomDO extends DurableObject {
             top: value && value.top,
           });
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "highscores", highscores: list },
           });
         } else if (key === "ad") {
           this._broadcast({
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "ad", complete: true },
           });
         } else if (key === "premium") {
           dev.premium = true;
           await this._saveRoom(room);
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "premium", device_id: deviceId },
           });
           this._broadcast(
             {
-              type: "sdk_update",
+              type: "game_update",
               device_id: deviceId,
               device_data: cloneDeviceForWire(dev, { _is_premium_update: 1 }),
             },
@@ -2388,12 +2185,12 @@ export class GameRoomDO extends DurableObject {
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, "") || "player";
           this._sendJson(ws, {
-            type: "sdk_post",
-            payload: { action: "email", email: `${slug}@airconsole.local` },
+            type: "game_post",
+            payload: { action: "email", email: `${slug}@gamehub.local` },
           });
         } else if (key === "photonengineauth") {
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "photonengineauth", data: { ticket: null } },
           });
         } else if (key === "immersive") {
@@ -2423,7 +2220,7 @@ export class GameRoomDO extends DurableObject {
 
         this._broadcast(
           {
-            type: "sdk_update",
+            type: "game_update",
             device_id: deviceId,
             device_data: cloneDeviceForWire(dev),
           },
@@ -2456,7 +2253,7 @@ export class GameRoomDO extends DurableObject {
         if (changed) {
           await this._saveRoom(room);
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: {
               action: "profile",
               auth: dev.auth,
@@ -2467,7 +2264,7 @@ export class GameRoomDO extends DurableObject {
           });
           this._broadcast(
             {
-              type: "sdk_update",
+              type: "game_update",
               device_id: deviceId,
               device_data: cloneDeviceForWire(dev, { _is_profile_update: 1 }),
             },
@@ -2477,14 +2274,14 @@ export class GameRoomDO extends DurableObject {
         break;
       }
 
-      case "sdk_event": {
+      case "game_event": {
         const room = await this._loadRoom();
         const deviceId = att.deviceId;
         if (!room || deviceId === null || !room.devices[deviceId]) return;
         const dev = room.devices[deviceId];
         if (msg.eventType === "requestUserMediaPermission") {
           this._sendJson(ws, {
-            type: "sdk_post",
+            type: "game_post",
             payload: { action: "event", type: "promptUserMediaPermission" },
           });
         } else if (
@@ -2497,7 +2294,7 @@ export class GameRoomDO extends DurableObject {
           await this._saveRoom(room);
           this._broadcast(
             {
-              type: "sdk_update",
+              type: "game_update",
               device_id: deviceId,
               device_data: cloneDeviceForWire(dev, {
                 _is_userMediaPermission_update: 1,
@@ -3135,7 +2932,7 @@ export class GameRoomDO extends DurableObject {
 
       await this._saveRoom(room);
       this._broadcast(
-        { type: "sdk_update", device_id: att.deviceId, device_data: null },
+        { type: "game_update", device_id: att.deviceId, device_data: null },
         att.deviceId,
         ws
       );
@@ -3265,15 +3062,9 @@ export default {
       const games = await loadGamesManifest(env);
       const game = games.find((item) => item.id === gameId && item.enabled !== false);
       if (!game) return withSecurityHeaders(new Response("Game Not Found", { status: 404 }), url);
-      const requiresRoom = game.requiresRoom === true || Number(game.maxPlayers) >= 2;
-      const entry = game.playerUrl || (game.source === "uploaded" && !requiresRoom ? `/games/${encodeURIComponent(game.id)}/player.html` : null);
-      if (requiresRoom || !entry) return withSecurityHeaders(new Response("This game requires a room", { status: 409 }), url);
+      const entry = game.playerUrl;
+      if (!entry) return withSecurityHeaders(new Response("This game requires a room", { status: 409 }), url);
       return withSecurityHeaders(Response.redirect(new URL(entry, url.origin).toString(), 302), url);
-    }
-
-    // Portal SDK optional player-profile stub (prevents 404 noise from CrazyGames/VPS wrappers)
-    if (pathname === "/api/player") {
-      return jsonResponse({ ok: true, player: null }, url, 200);
     }
 
     // Phase 3 Venue Kiosk Daily Top-10 Leaderboard (SQLite PlatformStoreDO)
@@ -3323,23 +3114,7 @@ export default {
       );
     }
 
-    // 5. Unmodified AirConsole SDK route (/api/airconsole-*.js)
-    if (/^\/api\/airconsole-[^/]+\.js$/.test(pathname) && (method === "GET" || method === "HEAD")) {
-      const res = await fetchStaticAsset(env, "/api/airconsole-1.12.0.js");
-      if (!res.ok) {
-        return withSecurityHeaders(
-          new Response("SDK Not Found", { status: 404 }),
-          url
-        );
-      }
-      return withSecurityHeaders(res, url, {
-        "Content-Type": "application/javascript; charset=utf-8",
-        "Access-Control-Allow-Origin": "*",
-        "Cache-Control": "public, max-age=86400",
-      });
-    }
-
-    // 6. WebSocket Room Hub Upgrade -> GameRoomDO
+    // 5. WebSocket Room Hub Upgrade -> GameRoomDO
     if (pathname === "/ws") {
       if ((request.headers.get("Upgrade") || "").toLowerCase() !== "websocket") {
         return withSecurityHeaders(
@@ -3457,36 +3232,7 @@ export default {
       });
     }
 
-    // 9a-bis. Strictly Allowlisted Portal Cover Images Proxy (/portal-assets/*)
-    if (pathname.startsWith("/portal-assets/") && (method === "GET" || method === "HEAD")) {
-      const coverKey = pathname.slice("/portal-assets/".length).replace(/^\/+/, "");
-      let decodedCoverKey = coverKey;
-      try {
-        decodedCoverKey = decodeURIComponent(coverKey);
-      } catch {
-        return withSecurityHeaders(new Response("Bad Request", { status: 400 }), url);
-      }
-      const coverEntry =
-        PORTAL_ALLOWED_COVERS.get(coverKey) || PORTAL_ALLOWED_COVERS.get(decodedCoverKey);
-      if (!coverEntry) {
-        return withSecurityHeaders(new Response("Cover Not Found", { status: 404 }), url);
-      }
-      const coverRes = await fetchPortalUpstream(env, coverEntry.game, coverEntry.url, {
-        method: method === "HEAD" ? "HEAD" : "GET",
-        cf: { cacheTtl: 86400, cacheEverything: true },
-      });
-      if (!coverRes.ok) {
-        return withSecurityHeaders(new Response("Cover Unavailable", { status: coverRes.status }), url);
-      }
-      return withSecurityHeaders(coverRes, url, {
-        "Content-Type": coverRes.headers.get("Content-Type") || "image/jpeg",
-        "Cache-Control": "public, max-age=86400",
-        "Content-Encoding": null,
-        "Content-Length": null,
-      });
-    }
-
-    // 9b. Games Static Assets & Zero-Copy Portal Proxy (/games/<id>/*)
+    // 8. Games Static Assets (/games/<id>/*)
     if (pathname.startsWith("/games/")) {
       // Prevent opening game HTML pages directly outside a room host iframe
       if (
@@ -3497,9 +3243,9 @@ export default {
           const gameId = decodeURIComponent(pathname.split("/")[2]);
           const games = await loadGamesManifest(env);
           const game = games.find((item) => item.id === gameId && item.enabled !== false);
-          if (game && Number(game.maxPlayers) < 2 && game.source === "uploaded") {
-            // Solo player pages are intentionally opened as documents.
-          } else if (!game || Number(game.maxPlayers) >= 2) {
+          if (game && game.source === "uploaded" && game.playerUrl) {
+            // Standalone uploaded players are intentionally opened as documents.
+          } else {
             return withSecurityHeaders(new Response("Game Not Found", { status: 404 }), url);
           }
         }
@@ -3526,11 +3272,6 @@ export default {
         return withSecurityHeaders(new Response("Bad Request", { status: 400 }), url);
       }
       const subPath = slashIdx >= 0 ? rel.slice(slashIdx + 1) : "";
-
-      const portalGame = PORTAL_GAMES_BY_ID.get(gameId);
-      if (portalGame) {
-        return handlePortalGameRequest(request, env, url, portalGame, subPath);
-      }
 
       const uploadedGame = await getAdminStore(env).getAdminGame(gameId);
       if (uploadedGame?.enabled && env.GAME_ASSETS) {

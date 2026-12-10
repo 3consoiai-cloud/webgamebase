@@ -1,13 +1,13 @@
-# AirConsole-Compatible Host on Cloudflare Workers + Durable Objects
+# Self-Hosted Browser Game Platform on Cloudflare Workers + Durable Objects
 
-Host self-contained HTML5 / Unity WebGL games built against the **unmodified `airconsole-1.12.0.js` SDK** globally on **Cloudflare Workers + SQLite-backed Durable Objects** — works on **both Cloudflare Workers Free and Paid plans** with zero external D1/KV/Redis setup, with full **English (`en`) & Vietnamese (`vi`)** multilingual support.
+Host self-contained HTML5 / Unity WebGL games on **Cloudflare Workers + SQLite-backed Durable Objects** with no third-party game API, supporting direct browser play and low-latency phone controllers.
 
 ---
 
 ## Architecture / Kiến trúc
 
-- **Workers Static Assets (`public/`)**: Serves host shells (`/`, `/screen`, `/controller`, `/simulator`), shared `public/i18n.js` (`EN | VI`), the unmodified `/api/airconsole-1.12.0.js` SDK, `public/api/games.json`, and all games under `public/games/<id>/` (with `.wasm`, `.gz`, `.br` headers for Unity WebGL).
-- **`GameRoomDO` (SQLite Durable Object, 1 instance per 6-digit room)**: Uses the **WebSocket Hibernation API** (`acceptWebSocket`, `setWebSocketAutoResponse("ping", "pong")`) and DO storage to bridge Screen + Controllers with full `airconsole-1.12.0.js` IPC parity (including native `translation: true` / `getTranslation` and live `set_language` switching), per-socket rate limiting, and 256 KiB payload limits.
+- **Workers Static Assets (`public/`)**: Serves host shells (`/`, `/screen`, `/controller`, `/simulator`), shared `public/i18n.js` (`EN | VI`), `public/api/games.json`, and all games under `public/games/<id>/` (with `.wasm`, `.gz`, `.br` headers for Unity WebGL).
+- **`GameRoomDO` (SQLite Durable Object, 1 instance per 6-digit room)**: Uses the **WebSocket Hibernation API** (`acceptWebSocket`, `setWebSocketAutoResponse("ping", "pong")`) and DO storage to bridge Screen + Controllers with a compact browser-to-room message protocol (including native `translation: true` / `getTranslation` and live `set_language` switching), per-socket rate limiting, and 256 KiB payload limits.
 - **`PlatformStoreDO` (Singleton SQLite Durable Object)**: Persists `persistent_data`, `highscores`, and `ip_rooms` (isolated strictly per `CF-Connecting-IP` with 2-hour expiration so different households never see each other's room codes).
 - **Zero-Dependency Inline SVG QR Code**: `/screen` renders a scannable SVG QR Code pointing to `https://<your-domain>/controller?code=<rawCode>&lang=<en|vi>` so phones auto-fill, match the Screen language, and join immediately.
 - **Room-First Flow / Luồng vào phòng rồi mới chọn game**:
@@ -21,8 +21,8 @@ Host self-contained HTML5 / Unity WebGL games built against the **unmodified `ai
 ## Multilingual Support (`EN` / `VI`) / Hỗ trợ Đa ngôn ngữ
 
 ### Language Resolution / Thứ tự xác định ngôn ngữ
-1. URL query parameter `?lang=vi` or `?lang=en` (persisted automatically to `localStorage['ac_lang']`).
-2. Saved preference in `localStorage['ac_lang']`.
+1. URL query parameter `?lang=vi` or `?lang=en` (persisted automatically to `localStorage['gamehub_lang']`).
+2. Saved preference in `localStorage['gamehub_lang']`.
 3. Browser `navigator.language` (`vi*` → `vi`, otherwise `en`).
 
 Every host page (`/`, `/screen`, `/controller`, `/simulator`) includes an **`EN | VI`** toggle pill in the top bar. Switching language on `/screen` or `/controller`:
@@ -32,7 +32,7 @@ Every host page (`/`, `/screen`, `/controller`, `/simulator`) includes an **`EN 
 
 ### Game Translation API / API Dịch cho Game
 - `GET /games/translations/?id=<gameId>&language=<en|vi>` serves the flattened key-value translation map for `<gameId>` from `public/games/<gameId>/translation.json` (falls back to `en` for unknown languages; returns `{}` if absent).
-- Games using `new AirConsole({ translation: true })` automatically receive `translations` in `ready` so unmodified `airconsole.getTranslation(key, values)` and `[data-translation]` elements work out of the box.
+- Games can apply their own translation map after the `ready` event; the host only transports room state and input messages.
 
 ---
 
@@ -77,7 +77,7 @@ npm run deploy
 ### 3. Attach a Custom Domain / Gắn tên miền riêng (e.g. `game.yourdomain.com`)
 
 **Option A — Cloudflare Dashboard (Khuyên dùng):**
-1. Open **Cloudflare Dashboard → Workers & Pages → `airconsole-host` → Settings → Domains & Routes**.
+1. Open **Cloudflare Dashboard → Workers & Pages → `gamehub-host` → Settings → Domains & Routes**.
 2. Click **Add → Custom Domain**, enter `game.yourdomain.com`, and save.
 
 **Option B — Directly in `wrangler.jsonc`:**
@@ -99,16 +99,18 @@ Then run `npm run deploy`.
 | `AUTO_ROLE_REDIRECT` | `"true"` | `"false"` | Visiting `/` automatically redirects phones → `/controller` and desktop/TV → `/screen` (preserving `?lang=`). |
 | `ALLOWED_ORIGINS` | `""` | `""` | WebSocket `/ws` `Origin` allowlist (always allows same-origin; rejects cross-site origins with `403`). |
 | `MAX_CONTROLLERS` | `"16"` | `"16"` | Maximum simultaneous controllers per room. |
-| `MSG_RATE_LIMIT_PER_SEC` | `"30"` | `"30"` | Per-socket sliding-window rate limit for `sdk_message`. |
+| `MSG_RATE_LIMIT_PER_SEC` | `"120"` | `"120"` | Per-socket sliding-window rate limit for controller input messages. |
 
-> **Important Security Note (`Referrer-Policy`)**: The Worker serves `Referrer-Policy: strict-origin-when-cross-origin` (never `no-referrer`) because unmodified `airconsole-1.12.0.js` inspects `document.referrer`.
+> **Security Note (`Referrer-Policy`)**: The Worker serves `Referrer-Policy: strict-origin-when-cross-origin` so embedded game assets remain same-origin and debuggable.
 
 ---
 
 ## Adding New Multilingual Games / Thêm game hỗ trợ đa ngôn ngữ
 
 1. Create `public/games/<game-id>/` with:
-   - `screen.html` & `controller.html` initializing `new AirConsole({ translation: true })` and using `airconsole.getTranslation("key", { param: "value" })` or `<span data-translation="key">`.
+   - For 1 player: `player.html`.
+   - For 2+ players: `screen.html` and `controller.html`, each loading `/game-client.js` and creating `new GameClient({ role: "screen" })` or `new GameClient({ role: "controller" })`.
+   - Send controller input with `client.send(null, { type: "move", direction: "left" })`; receive it with `client.on("message", ({ data }) => ...)`.
    - `translation.json`:
      ```json
      {
@@ -137,7 +139,7 @@ Then run `npm run deploy`.
 
 ## Admin Uploads / Upload game bằng trang Admin
 
-Admin-uploaded games are stored in a private R2 bucket and catalog metadata is stored in the existing SQLite `PlatformStoreDO`. The admin page is available at `/admin`. It accepts a built game folder (not the source project) containing `game.json`, `screen.html`, and `controller.html` at its root. Limits: 25 MB total and 300 files per game.
+Admin-uploaded games are stored in a private R2 bucket and catalog metadata is stored in the existing SQLite `PlatformStoreDO`. The admin page is available at `/admin`. It accepts a built game folder (not the source project) containing `game.json` and either `player.html` for single-player browser play, or both `screen.html` and `controller.html` for 2+ player room play. Limits: 25 MB total and 300 files per game.
 
 ### One-time Cloudflare setup
 
@@ -145,7 +147,7 @@ Admin-uploaded games are stored in a private R2 bucket and catalog metadata is s
 
    ```powershell
    npx.cmd wrangler login
-   npx.cmd wrangler r2 bucket create airconsole-game-uploads
+   npx.cmd wrangler r2 bucket create gamehub-game-uploads
    ```
 
    The bucket name must match `wrangler.jsonc`.
@@ -178,7 +180,7 @@ npm run test:e2e
 
 Starts `wrangler dev --local` with dev overrides (`ENABLE_SIMULATOR:true`, `AUTO_ROLE_REDIRECT:false`) and verifies:
 - Production `wrangler.jsonc` settings (`workers_dev: true`, `ENABLE_SIMULATOR: "false"`, `AUTO_ROLE_REDIRECT: "true"`, `observability.traces.enabled: true`)
-- Full unmodified `airconsole-1.12.0.js` lifecycle + SQLite persistence in `PlatformStoreDO`
-- EN/VI host switching, `/games/translations/?id=demo-arena&language=vi`, and native `airconsole.getTranslation(...)` rendering Vietnamese inside `demo-arena`
+- Self-hosted screen/controller messaging + SQLite persistence in `PlatformStoreDO`
+- EN/VI host switching, self-hosted game bridge messaging, and Vietnamese host UI
 - Security checks: cross-origin `/ws` (`403`), `CF-Connecting-IP` room isolation, and `Referrer-Policy: strict-origin-when-cross-origin`
 - Captures `1440x900` Vietnamese UI screenshot (`preview-worker-vi.png`) with 0 console/page errors

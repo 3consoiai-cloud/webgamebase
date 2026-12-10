@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AirConsole Screen Host — Cloudflare Edge</title>
+  <title>GameHub Screen Host — Cloudflare Edge</title>
   <link rel="stylesheet" href="/host-common.css" />
   <script src="/i18n.js"></script>
   <script src="/qr-svg.js"></script>
@@ -63,7 +63,7 @@
     }
 
     /* --------------------------------------------------------------------- */
-    /* Persistent AirConsole Top Bar (#host-bar)                              */
+    /* Persistent GameHub Top Bar (#host-bar)                              */
     /* Matches screen.jpg (0 players) and screen_default/selected_1/2 (>=1P) */
     /* --------------------------------------------------------------------- */
     .host-bar {
@@ -127,7 +127,7 @@
       flex-shrink: 0;
     }
 
-    .ac-wordmark {
+    .brand-wordmark {
       font-size: 19px;
       font-weight: 700;
       letter-spacing: -0.02em;
@@ -151,7 +151,7 @@
       height: 21px;
     }
 
-    body.is-embed .ac-embed-brand .ac-wordmark {
+    body.is-embed .ac-embed-brand .brand-wordmark {
       font-size: 15px;
     }
 
@@ -211,7 +211,7 @@
       font-size: 11.5px;
     }
 
-    /* Top-bar AirConsole Slate Buttons (#btn-qr "Add more phones", #btn-fullscreen, etc.) */
+    /* Top-bar GameHub Slate Buttons (#btn-qr "Add more phones", #btn-fullscreen, etc.) */
     .ac-bar-btn {
       display: inline-flex;
       align-items: center;
@@ -363,7 +363,7 @@
       font-size: 12px;
     }
 
-    /* Top-bar AirConsole Framed Room Code Pill */
+    /* Top-bar GameHub Framed Room Code Pill */
     .room-badge {
       display: inline-flex;
       align-items: center;
@@ -561,7 +561,7 @@
       display: none;
     }
 
-    /* LEFT PANE: Vibrant AirConsole Electric Sky Blue (#0084ff) */
+    /* LEFT PANE: Vibrant GameHub Electric Sky Blue (#0084ff) */
     .lobby-pane-left {
       position: relative;
       background: linear-gradient(155deg, #008cff 0%, #007ef2 52%, #006be0 100%);
@@ -683,7 +683,7 @@
       margin-top: 0;
     }
 
-    /* RIGHT PANE: Authentic AirConsole Charcoal (#23262e) */
+    /* RIGHT PANE: Authentic GameHub Charcoal (#23262e) */
     .lobby-pane-right {
       background: linear-gradient(180deg, #252932 0%, #20232b 100%);
       display: flex;
@@ -895,7 +895,7 @@
     }
 
     /* --------------------------------------------------------------------- */
-    /* STATES 1 & 2 — Full-Screen AirConsole TV Store (#store-view)           */
+    /* STATES 1 & 2 — Full-Screen GameHub TV Store (#store-view)           */
     /* Matches screen_default.jpg (featured) & screen_selected_1/2 (browse)  */
     /* --------------------------------------------------------------------- */
     .store-view {
@@ -1894,7 +1894,7 @@
           </defs>
           <path d="M18 3C11.8 3 6.2 14.4 5.4 25.4c-.3 4.1 2.7 6.8 6.4 5.6 2.8-.9 5.5-2.6 8.3-4.6 3.5-2.5 6.8-4.7 9.4-3.7 1.3.5 1.8 1.5 1.5 3.1.9-1.2 1.4-2.8 1.4-4.7C32.4 13.6 25.5 3 18 3zm-1.1 19.8c-2.6 1.8-5.1 3.2-6.8 3.6.7-7.1 4.1-14.4 7.7-14.4 2.7 0 5.3 3.7 6.8 8.2-2.6-.1-5.2 1-7.7 2.6z" fill="url(#acLogoGrad)"/>
         </svg>
-        <span class="ac-wordmark">AirConsole</span>
+        <span class="brand-wordmark">GameHub</span>
       </a>
 
       <span class="ac-embed-brand" aria-hidden="true">
@@ -1907,7 +1907,7 @@
           </defs>
           <path d="M18 3C11.8 3 6.2 14.4 5.4 25.4c-.3 4.1 2.7 6.8 6.4 5.6 2.8-.9 5.5-2.6 8.3-4.6 3.5-2.5 6.8-4.7 9.4-3.7 1.3.5 1.8 1.5 1.5 3.1.9-1.2 1.4-2.8 1.4-4.7C32.4 13.6 25.5 3 18 3zm-1.1 19.8c-2.6 1.8-5.1 3.2-6.8 3.6.7-7.1 4.1-14.4 7.7-14.4 2.7 0 5.3 3.7 6.8 8.2-2.6-.1-5.2 1-7.7 2.6z" fill="url(#acLogoGradEmbed)"/>
         </svg>
-        <span class="ac-wordmark">AirConsole</span>
+        <span class="brand-wordmark">GameHub</span>
       </span>
     </div>
 
@@ -1991,7 +1991,7 @@
       <button class="ac-btn-primary" id="btn-copy-join" type="button" style="width:100%;" data-i18n="screen.copy_join_link">Copy Controller Join Link</button>
     </div>
 
-    <!-- AirConsole 3-State Lobby & TV Store Overlay -->
+    <!-- GameHub 3-State Lobby & TV Store Overlay -->
     <div class="overlay visible" id="lobby-overlay">
       <div class="lobby-error" id="lobby-error"></div>
       <div class="store-toast" id="store-toast"></div>
@@ -2126,7 +2126,7 @@
           </div>
           <div class="kiosk-panel" id="kiosk-panel">
             <div style="font-size:12px;font-weight:900;color:#fde047;letter-spacing:0.08em;text-transform:uppercase;" id="kiosk-eyebrow">🏪 VENUE PARTY KIOSK</div>
-            <h2 class="kiosk-venue-title" id="kiosk-venue-title">AirConsole Party</h2>
+            <h2 class="kiosk-venue-title" id="kiosk-venue-title">GameHub Party</h2>
             <div class="kiosk-wifi-pill" id="kiosk-wifi-pill" style="display:none;"></div>
             <div style="font-size:13px;font-weight:800;color:#cbd5e1;" id="kiosk-lb-heading">🏆 Top 10 Today</div>
             <div class="kiosk-lb-list" id="kiosk-lb-list"></div>
@@ -2171,7 +2171,7 @@
         </div>
       </div>
 
-      <!-- STATES 1 & 2: Full-Screen AirConsole TV Store (screen_default.jpg -> screen_selected_1/2.jpg) -->
+      <!-- STATES 1 & 2: Full-Screen GameHub TV Store (screen_default.jpg -> screen_selected_1/2.jpg) -->
       <div class="store-view" id="store-view" data-store-view="featured">
         <!-- STATE 1: Featured Game Hero Banner (screen_default.jpg 1:1) -->
         <section class="store-featured" id="store-featured" aria-label="Featured Game">
@@ -2299,15 +2299,15 @@
   </div>
 
   <script>
-    const i18n = window.AC_I18N;
+    const i18n = window.GAME_I18N;
     const QRCodeSVG = window.QRCodeSVG;
 
     // -----------------------------------------------------------------------
-    // AirConsole Screen Host — 3-State TV Store + Room-First Flow
+    // GameHub Screen Host — 3-State TV Store + Room-First Flow
     // -----------------------------------------------------------------------
     const AVATAR_COLORS = ["#82d12d", "#0284c7", "#e11d48", "#7c3aed", "#ea580c", "#0d9488", "#ca8a04", "#db2777"];
-    const FAV_STORAGE_KEY = "ac_cf_favorites_v1";
-    const RECENT_STORAGE_KEY = "ac_cf_recent_v1";
+    const FAV_STORAGE_KEY = "gamehub_cf_favorites_v1";
+    const RECENT_STORAGE_KEY = "gamehub_cf_recent_v1";
 
     const params = new URLSearchParams(window.location.search);
     const isEmbed = params.get("embed") === "1";
@@ -2424,16 +2424,8 @@
     let prevConnectedCount = 0;
 
     // 3-State TV Store Cursor State
-    const HERO_PREFERRED_IDS = [
-      "evowars",
-      "8-ball-pool-billiards-multiplayer",
-      "demo-arena",
-    ];
-    const FEATURED_MP_PREFERRED_IDS = [
-      "8-ball-pool-billiards-multiplayer",
-      "evowars",
-      "demo-arena",
-    ];
+    const HERO_PREFERRED_IDS = [];
+    const FEATURED_MP_PREFERRED_IDS = [];
     const FEATURED_SHELF_CAP = 12;
 
     let storeView = "featured";       // "featured" (Hero) | "browse" (Detail + Shelves)
@@ -2551,7 +2543,7 @@
       const isVi = i18n.getLang() === "vi";
       if (pairingScene) pairingScene.style.display = "none";
       kioskPanel.classList.add("visible");
-      kioskVenueTitle.textContent = kioskVenue || (isVi ? "AirConsole Party Kiosk" : "AirConsole Party Kiosk");
+      kioskVenueTitle.textContent = kioskVenue || (isVi ? "GameHub Party Kiosk" : "GameHub Party Kiosk");
       if (kioskWifi) {
         kioskWifiPill.style.display = "inline-flex";
         kioskWifiPill.textContent = `📶 Wi-Fi: ${kioskWifi}`;
@@ -2651,7 +2643,7 @@
     let recentIds = loadStoredList(RECENT_STORAGE_KEY);
 
     function getOrCreateUid() {
-      const key = "cf_airconsole_screen_uid";
+      const key = "cf_gamehub_screen_uid";
       let uid = sessionStorage.getItem(key);
       if (!uid) {
         uid = "scr-" + Math.random().toString(36).slice(2, 10);
@@ -3800,7 +3792,7 @@
           return;
         }
 
-        if (msg.type === "sdk_ready_ack") {
+        if (msg.type === "game_ready_ack") {
           devices = msg.devices || devices;
           postToGame({
             action: "ready",
@@ -3816,7 +3808,7 @@
           return;
         }
 
-        if (msg.type === "sdk_update") {
+        if (msg.type === "game_update") {
           const normalized = msg.device_data ? normalizeDeviceForFrame(msg.device_data) : undefined;
           devices[msg.device_id] = msg.device_data || undefined;
           postToGame({
@@ -3831,7 +3823,7 @@
           return;
         }
 
-        if (msg.type === "sdk_message") {
+        if (msg.type === "game_message") {
           postToGame({
             action: "message",
             from: msg.from,
@@ -3841,7 +3833,7 @@
           return;
         }
 
-        if (msg.type === "sdk_post") {
+        if (msg.type === "game_post") {
           // Phone controller (Master) paused / resumed the game -> mirror TV Pause overlay state
           if (msg.payload && (msg.payload.action === "pause" || msg.payload.action === "resume")) {
             if (currentGame) setPaused(msg.payload.action === "pause", false, "phone");
@@ -3903,7 +3895,7 @@
           if (e.key !== "Escape" || e.defaultPrevented || !currentGame) return;
           const tag = (e.target && e.target.tagName) || "";
           if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-          // Let a game close its own open dialog with Esc first (e.g. 8-Ball modal-root)
+          // Let a game close its own open dialog with Esc first.
           const gameModal = win.document.querySelector("#modal-root:not(.hidden)");
           if (gameModal) return;
           setPaused(!isPaused);
@@ -3942,7 +3934,7 @@
 
       if (data.action === "ready") {
         ws.send(JSON.stringify({
-          type: "sdk_ready",
+          type: "game_ready",
           version: data.version,
           device_motion: data.device_motion,
           synchronize_time: data.synchronize_time,
@@ -3953,7 +3945,7 @@
         }));
       } else if (data.action === "message") {
         ws.send(JSON.stringify({
-          type: "sdk_message",
+          type: "game_message",
           to: data.to,
           data: data.data,
         }));
@@ -3962,13 +3954,13 @@
           return;
         }
         ws.send(JSON.stringify({
-          type: "sdk_set",
+          type: "game_set",
           key: data.key,
           value: data.value,
         }));
       } else if (data.action === "event") {
         ws.send(JSON.stringify({
-          type: "sdk_event",
+          type: "game_event",
           eventType: data.type,
           data: data.data,
         }));

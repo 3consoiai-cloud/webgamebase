@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "3consoi-airconsole",
+  "name": "3consoi-gamehub",
   "main": "src/index.js",
   "compatibility_date": "2025-03-01",
   "observability": {
@@ -22,7 +22,7 @@
 
   // Admin-uploaded game bundles (create this bucket once with Wrangler or Dashboard)
   "r2_buckets": [
-    { "binding": "GAME_ASSETS", "bucket_name": "airconsole-game-uploads" }
+    { "binding": "GAME_ASSETS", "bucket_name": "gamehub-game-uploads" }
   ],
 
   // SQLite-backed Durable Objects (works on BOTH Cloudflare Workers Free and Paid plans!)
@@ -45,7 +45,7 @@
     "AUTO_ROLE_REDIRECT": "false",
     "ALLOWED_ORIGINS": "",
     "MAX_CONTROLLERS": "16",
-    "MSG_RATE_LIMIT_PER_SEC": "30"
+    "MSG_RATE_LIMIT_PER_SEC": "120"
   }
 
   // Uncomment to attach a Custom Domain directly via Wrangler:

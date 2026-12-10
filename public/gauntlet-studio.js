@@ -12,8 +12,8 @@
       rounds: 3,
       en: "⚡ Quick Party (3 Rounds)",
       vi: "⚡ Tiệc Nhanh (3 Vòng)",
-      descEn: "EvoWars.io → 8-Ball Pool → Demo Arena",
-      descVi: "EvoWars → Bi-a 8 Bóng → Demo Arena",
+      descEn: "Choose a sequence of installed games",
+      descVi: "Chọn chuỗi game đã cài đặt",
     },
     {
       id: "mega_5",
@@ -819,7 +819,7 @@
           posterBtn.disabled = true;
           try {
             const res = await global.ACWinnerCard.downloadOrShare(buildPosterPayload(lastState));
-            global.__AC_LAST_WINNER_CARD__ = res.dataUrl;
+            global.__GAME_LAST_WINNER_CARD__ = res.dataUrl;
             posterBtn.textContent = isVi ? "✅ Đã Xuất Poster!" : "✅ Poster Ready!";
             setTimeout(() => {
               posterBtn.disabled = false;

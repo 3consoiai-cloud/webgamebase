@@ -5,7 +5,7 @@
 (function (global) {
   "use strict";
 
-  const STORAGE_KEY = "ac_player_avatar";
+  const STORAGE_KEY = "gamehub_player_avatar";
   const MAX_AVATAR_LEN = 12288;
   const DATA_IMG_RE = /^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/;
 

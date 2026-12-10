@@ -24,11 +24,11 @@
       <form id="login-form"><div class="field"><label for="password">Mật khẩu</label><input id="password" type="password" autocomplete="current-password" required></div><button class="btn primary" type="submit">Đăng nhập</button><div id="login-status" class="status"></div></form>
     </section>
     <section id="admin-panel" class="hidden">
-      <div class="section-head"><div><div class="eyebrow">Thư viện</div><h2 class="section-title">Thêm và quản lý game</h2><p class="muted">Game 1 người cần player.html; game 2+ người cần screen.html và controller.html.</p></div></div>
+      <div class="section-head"><div><div class="eyebrow">Thư viện</div><h2 class="section-title">Thêm và quản lý game</h2><p class="muted">Game 1 người cần player.html để chơi ngay trên trình duyệt. Game từ 2 người cần screen.html và controller.html để dùng trình duyệt + điện thoại.</p></div></div>
       <div class="split">
         <form id="upload-form" class="card">
           <h2 class="section-title">Upload game</h2>
-          <div class="notice">Gói upload tối đa 25 MB, tối đa 300 file. Chỉ upload game anh tin cậy; mã HTML/JavaScript của game sẽ được chạy trên website.</div>
+          <div class="notice">Gói upload tối đa 25 MB, tối đa 300 file. Game 1 người chạy trực tiếp trên website; game nhiều người dùng WebSocket tự host. Với game nhiều người, hãy dùng cầu nối `/game-client.js` trong screen/controller.</div>
           <div class="field filebox"><label for="game-folder">Chọn thư mục game</label><input id="game-folder" type="file" webkitdirectory directory multiple><div class="helper">Hoặc chọn file ZIP ở ô bên dưới. Trong gói cần có game.json và các file game.</div></div>
           <div class="field filebox"><label for="game-zip">Chọn file ZIP</label><input id="game-zip" type="file" accept=".zip,application/zip"><div id="file-list" class="file-list">Chưa chọn thư mục hoặc file ZIP.</div></div>
           <div class="grid">
@@ -38,7 +38,7 @@
             <div class="field wide"><label for="description">Mô tả</label><textarea id="description" name="description" maxlength="500"></textarea></div>
             <div class="field wide"><label for="description-vi">Mô tả tiếng Việt</label><textarea id="description-vi" name="descriptionVi" maxlength="500"></textarea></div>
             <div class="field"><label for="category">Thể loại</label><select id="category" name="category"><option value="casual">Giải đố & Casual</option><option value="action">Hành động</option><option value="racing">Đua xe & Chạy</option><option value="board">Bàn cờ & Bài</option><option value="fps">Bắn súng FPS</option><option value="multiplayer">Nhiều người chơi</option></select></div>
-            <div class="field"><label for="mode">Kết nối của game</label><select id="mode" name="playMode"><option value="offline">Offline / không cần mạng</option><option value="same_room">Nhiều người cùng màn hình</option><option value="online">Online / game tự có mạng</option></select><small class="helper">Kiểu nhập (bàn phím, chuột, cảm ứng) do game tự hỗ trợ. Từ 2 người trở lên sẽ dùng room.</small></div>
+            <div class="field"><label for="mode">Kết nối của game</label><select id="mode" name="playMode"><option value="offline">1 người trên trình duyệt</option><option value="same_room">Nhiều người: điện thoại + screen</option><option value="online">Online: điện thoại + screen</option></select><small class="helper">1 người dùng player.html. Từ 2 người trở lên bắt buộc dùng screen.html và controller.html.</small></div>
             <div class="field"><label for="min-players">Người chơi tối thiểu</label><input id="min-players" name="minPlayers" type="number" min="1" max="16" value="1"></div>
             <div class="field"><label for="max-players">Người chơi tối đa</label><input id="max-players" name="maxPlayers" type="number" min="1" max="16" value="1"></div>
             <div class="field wide"><label>Kiểu điều khiển game hỗ trợ</label><div style="display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:13px"><label><input type="checkbox" name="inputModes" value="keyboard" checked> Bàn phím</label><label><input type="checkbox" name="inputModes" value="mouse" checked> Chuột</label><label><input type="checkbox" name="inputModes" value="touch"> Cảm ứng</label><label><input type="checkbox" name="inputModes" value="controller"> Controller điện thoại</label></div></div>

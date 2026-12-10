@@ -1,8 +1,8 @@
 {
-  "name": "airconsole-cloudflare-worker",
+  "name": "gamehub-cloudflare-worker",
   "version": "1.0.0",
   "private": true,
-  "description": "Production-ready Cloudflare Workers + SQLite Durable Objects host for AirConsole 1.12.0 compatible HTML5/Unity WebGL games",
+  "description": "Self-hosted Cloudflare Workers + SQLite Durable Objects platform for HTML5/Unity WebGL browser games",
   "type": "module",
   "scripts": {
     "build:games": "node scripts/build-games-manifest.mjs",

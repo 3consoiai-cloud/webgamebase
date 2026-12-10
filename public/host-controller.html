@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>AirConsole Controller — Cloudflare Edge</title>
+  <title>GameHub Controller — Cloudflare Edge</title>
   <link rel="stylesheet" href="/host-common.css" />
   <script src="/i18n.js"></script>
   <script src="/qr-svg.js"></script>
@@ -59,7 +59,7 @@
       -webkit-touch-callout: default;
     }
 
-    /* ── 1. Sleek AirConsole Charcoal Top Bar ── */
+    /* ── 1. Sleek GameHub Charcoal Top Bar ── */
     .ctrl-bar {
       height: calc(var(--ctrl-bar-h) + env(safe-area-inset-top, 0px));
       min-height: calc(var(--ctrl-bar-h) + env(safe-area-inset-top, 0px));
@@ -174,7 +174,7 @@
       padding: 2px 7px;
     }
 
-    /* Top bar sleek AirConsole pill controls */
+    /* Top bar sleek GameHub pill controls */
     .ctrl-bar .btn-sm {
       min-height: 30px;
       padding: 4px 11px;
@@ -219,7 +219,7 @@
       font-size: 11px;
     }
 
-    /* EN | VI toggle restyled to AirConsole charcoal + green */
+    /* EN | VI toggle restyled to GameHub charcoal + green */
     .ctrl-bar .lang-toggle {
       background: #1c1c1f;
       border: 1px solid #2e2e34;
@@ -370,7 +370,7 @@
       display: flex;
     }
 
-    /* ── 2. Iconic AirConsole Connect Code Screen (#join-overlay) ── */
+    /* ── 2. Iconic GameHub Connect Code Screen (#join-overlay) ── */
     #join-overlay {
       padding: 18px max(18px, env(safe-area-inset-right, 0px)) max(22px, env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));
       background:
@@ -444,7 +444,7 @@
     body.is-embed .join-title { font-size: 16px; }
     body.is-embed .join-subtitle { font-size: 11.5px; }
 
-    /* Framed AirConsole Code Box (08-mobile-controller-connect-code.png) */
+    /* Framed GameHub Code Box (08-mobile-controller-connect-code.png) */
     .code-field {
       width: 100%;
       max-width: 316px;
@@ -658,7 +658,7 @@
       font-size: 13.5px;
     }
 
-    /* AirConsole Bright Green Pill Primary Button */
+    /* GameHub Bright Green Pill Primary Button */
     .ac-green-btn {
       width: 100%;
       max-width: 316px;
@@ -705,7 +705,7 @@
       display: none;
     }
 
-    /* ── 3. Iconic AirConsole Paired Controller Remote (#lobby-overlay — 1:1 airconsole.com) ── */
+    /* ── 3. Iconic GameHub Paired Controller Remote (#lobby-overlay — 1:1 gamehub.com) ── */
     #lobby-overlay {
       padding: 0;
       background: #1f1f1f;
@@ -713,7 +713,7 @@
       scroll-behavior: smooth;
     }
 
-    /* Primary Viewport Hero: exact 2-tone AirConsole matte charcoal (#2d2d2d top / #1f1f1f bottom) */
+    /* Primary Viewport Hero: exact 2-tone GameHub matte charcoal (#2d2d2d top / #1f1f1f bottom) */
     .remote-hero {
       width: 100%;
       flex: 0 0 auto;
@@ -975,7 +975,7 @@
       pointer-events: none;
     }
 
-    /* Giant Iconic AirConsole Circular 4-Way Segmented D-Pad (#3b3b3b face, #2b2b2b 3D lip, #ffffff glyphs) */
+    /* Giant Iconic GameHub Circular 4-Way Segmented D-Pad (#3b3b3b face, #2b2b2b 3D lip, #ffffff glyphs) */
     .remote-dpad {
       --dpad-w: 274px;
       position: relative;
@@ -1869,7 +1869,7 @@
       padding: 2.5px 7px;
     }
 
-    /* ── 4. AirConsole Modals (#qr-modal, #profile-modal) ── */
+    /* ── 4. GameHub Modals (#qr-modal, #profile-modal) ── */
     .modal-backdrop {
       position: absolute;
       inset: 0;
@@ -2765,7 +2765,7 @@
     </div>
     <iframe id="controller-frame" allow="autoplay; fullscreen; microphone; accelerometer; gyroscope; magnetometer" allowfullscreen></iframe>
 
-    <!-- Join Room Overlay (AirConsole 1:1 Connect Code Keypad) -->
+    <!-- Join Room Overlay (GameHub 1:1 Connect Code Keypad) -->
     <div class="overlay visible" id="join-overlay">
       <form class="join-card" id="join-form" novalidate>
         <div class="join-brand-head">
@@ -2833,9 +2833,9 @@
       </form>
     </div>
 
-    <!-- In-Room Lobby Overlay (AirConsole 1:1 Matte Charcoal Remote D-Pad Controller) -->
+    <!-- In-Room Lobby Overlay (GameHub 1:1 Matte Charcoal Remote D-Pad Controller) -->
     <div class="overlay" id="lobby-overlay">
-      <!-- Primary Viewport Hero (1:1 airconsole.com paired controller) -->
+      <!-- Primary Viewport Hero (1:1 gamehub.com paired controller) -->
       <section class="remote-hero" id="remote-hero" aria-label="TV Store Remote Control">
         <div class="remote-profile-zone">
           <div class="remote-top-tab" aria-hidden="true">
@@ -2904,7 +2904,7 @@
             </button>
           </div>
 
-          <div class="remote-dpad" id="remote-dpad" role="group" aria-label="AirConsole D-Pad">
+          <div class="remote-dpad" id="remote-dpad" role="group" aria-label="GameHub D-Pad">
             <button class="dpad-arc-btn dpad-up" id="dpad-up" data-dpad="up" type="button" aria-label="Navigate Up">
               <svg viewBox="36 0 202 102" aria-hidden="true">
                 <path class="dpad-base" d="M 46.70 39.97 A 137 137 0 0 1 227.30 39.97 Q 229.54 41.98 227.42 44.10 L 180.64 90.87 Q 178.52 92.99 176.17 91.13 A 65 65 0 0 0 97.83 91.13 Q 95.48 92.99 93.36 90.87 L 46.58 44.10 Q 44.46 41.98 46.70 39.97 Z" />
@@ -3026,7 +3026,7 @@
   </div>
 
   <script>
-    const i18n = window.AC_I18N;
+    const i18n = window.GAME_I18N;
     const params = new URLSearchParams(window.location.search);
     const isEmbed = params.get("embed") === "1";
     if (isEmbed) document.body.classList.add("is-embed");
@@ -3138,7 +3138,7 @@
     let remoteSoundMuted = false;
     let remoteFavActive = false;
     let ctrlCategory = "all";
-    let hostPaused = false; // host-level AirConsole pause (TV Pause button / Esc / Master phone ⏸)
+    let hostPaused = false; // host-level GameHub pause (TV Pause button / Esc / Master phone ⏸)
 
     function getAvatarColor(id) {
       const idx = Math.max(0, (Number(id) || 1) - 1) % AVATAR_PALETTE.length;
@@ -3158,7 +3158,7 @@
 
     function getOrCreateUid() {
       if (paramUid) return paramUid;
-      const key = "cf_airconsole_ctrl_uid_" + (paramName || "default");
+      const key = "cf_gamehub_ctrl_uid_" + (paramName || "default");
       let uid = sessionStorage.getItem(key);
       if (!uid) {
         uid = "ctrl-" + Math.random().toString(36).slice(2, 10);
@@ -4095,7 +4095,7 @@
           return;
         }
 
-        if (msg.type === "sdk_ready_ack") {
+        if (msg.type === "game_ready_ack") {
           if (Array.isArray(msg.devices)) devices = msg.devices;
           postToGame({
             action: "ready",
@@ -4110,7 +4110,7 @@
           return;
         }
 
-        if (msg.type === "sdk_update") {
+        if (msg.type === "game_update") {
           devices[msg.device_id] = msg.device_data || null;
           if (msg.device_id === deviceId && msg.device_data && msg.device_data.avatar !== undefined) {
             activeAvatar = msg.device_data.avatar || null;
@@ -4141,7 +4141,7 @@
           return;
         }
 
-        if (msg.type === "sdk_message") {
+        if (msg.type === "game_message") {
           postToGame({
             action: "message",
             from: msg.from,
@@ -4151,7 +4151,7 @@
           return;
         }
 
-        if (msg.type === "sdk_post") {
+        if (msg.type === "game_post") {
           if (msg.payload && (msg.payload.action === "pause" || msg.payload.action === "resume")) {
             // TV (Pause button / Esc) or another phone paused/resumed -> show/hide phone Pause overlay
             if (currentGame) setHostPaused(msg.payload.action === "pause", false);
@@ -4243,7 +4243,7 @@
       if (data.action === "ready") {
         if (data.device_motion) setupDeviceMotion(data.device_motion);
         ws.send(JSON.stringify({
-          type: "sdk_ready",
+          type: "game_ready",
           version: data.version,
           device_motion: data.device_motion,
           synchronize_time: data.synchronize_time,
@@ -4254,7 +4254,7 @@
         }));
       } else if (data.action === "message") {
         ws.send(JSON.stringify({
-          type: "sdk_message",
+          type: "game_message",
           to: data.to,
           data: data.data,
         }));
@@ -4278,20 +4278,20 @@
           return;
         }
         ws.send(JSON.stringify({
-          type: "sdk_set",
+          type: "game_set",
           key: data.key,
           value: data.value,
         }));
       } else if (data.action === "event") {
         ws.send(JSON.stringify({
-          type: "sdk_event",
+          type: "game_event",
           eventType: data.type,
           data: data.data,
         }));
       }
     });
 
-    // Interactive AirConsole 0-9 Circular Touch Keypad + Physical Keyboard Formatting
+    // Interactive GameHub 0-9 Circular Touch Keypad + Physical Keyboard Formatting
     function setCodeDigits(digits) {
       inputCode.value = formatDisplayCode(digits);
       if (errorState) {
@@ -4372,7 +4372,7 @@
       e.preventDefault();
       const code = inputCode.value.trim();
       const nick = inputNickname.value.trim() || i18n.t("common.player");
-      try { localStorage.setItem("cf_airconsole_nick", nick); } catch {}
+      try { localStorage.setItem("cf_gamehub_nick", nick); } catch {}
       connectToRoom(code, nick);
     });
 
@@ -4479,7 +4479,7 @@
         info.appendChild(nameEl);
 
         const visibleTags = (Array.isArray(g.tags) ? g.tags : [])
-          .filter((t) => !/^(portal|local|cloudflare|sdk.*)$/i.test(String(t || "").trim()))
+          .filter((t) => !/^(local|cloudflare|sdk.*)$/i.test(String(t || "").trim()))
           .slice(0, 3);
         const tagsEl = document.createElement("span");
         tagsEl.className = "search-result-tags";
@@ -4528,7 +4528,7 @@
       lobbyDrawerBelow.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    // AirConsole Circular 4-Way D-Pad + Center Enter wiring
+    // GameHub Circular 4-Way D-Pad + Center Enter wiring
     for (const btn of dpadButtons) {
       const action = btn.getAttribute("data-dpad");
       const setPressed = (on) => btn.classList.toggle("pressed", on);
@@ -4666,7 +4666,7 @@
         const payload = { type: "update_profile", avatar: activeAvatar };
         if (next) {
           inputNickname.value = next;
-          try { localStorage.setItem("cf_airconsole_nick", next); } catch {}
+          try { localStorage.setItem("cf_gamehub_nick", next); } catch {}
           payload.nickname = next;
         }
         ws.send(JSON.stringify(payload));
@@ -4795,9 +4795,8 @@
         return;
       }
       const g = availableGames.find((x) => x.id === currentGame);
-      // Only show top-bar Chaos modal button for NATIVE (non-portal) games where user is a spectator
-      const isPortal = Boolean(g && (g.portal || g.source === "portal"));
-      if (!g || isPortal) {
+      // Only show the Chaos modal when the current game has a spectator slot.
+      if (!g) {
         btnNativeChaos.style.display = "none";
         return;
       }
@@ -5059,7 +5058,7 @@
       applyHostLanguageUI();
       let savedName = paramName;
       if (!savedName) {
-        try { savedName = localStorage.getItem("cf_airconsole_nick") || ""; } catch {}
+        try { savedName = localStorage.getItem("cf_gamehub_nick") || ""; } catch {}
       }
       if (!savedName) {
         savedName = `${i18n.t("common.player")} ${Math.floor(Math.random() * 90 + 10)}`;

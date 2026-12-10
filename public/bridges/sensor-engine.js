@@ -3,7 +3,7 @@
  * - Gyro Steering (landscape-aware axis detection, EMA smoothing, deadzone + hysteresis, 1-tap Calibrate)
  * - Wii-style Shake / Swing-to-Skill (linear acceleration + gravity high-pass fallback + cooldown)
  * - Local-only Scream-to-Jump Voice Trigger (Web Audio AnalyserNode RMS, 3 sensitivity presets, 0 audio sent to server)
- * - iOS Safari 13+ permission handling + deterministic test hook window.__AC_SENSOR_ENGINE__
+ * - iOS Safari 13+ permission handling + deterministic test hook window.__GAME_SENSOR_ENGINE__
  */
 (function (global) {
   "use strict";
@@ -445,7 +445,7 @@
       getState: () => ({ ...state }),
     };
 
-    global.__AC_SENSOR_ENGINE__ = api;
+    global.__GAME_SENSOR_ENGINE__ = api;
     return api;
   }
 

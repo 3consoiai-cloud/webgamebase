@@ -1,6 +1,6 @@
 /**
- * PartyFX — TV-Side Viral Party Overlay Engine for AirConsole Host
- * - Live Emoji Cannon physics overlay (Lobby + Native Games + Portal Games)
+ * PartyFX — TV-Side Viral Party Overlay Engine for GameHub Host
+ * - Live Emoji Cannon physics overlay for the lobby and installed games
  * - Zero-asset Web Audio API synthesized comedic soundboard (respects TV mute)
  * - TV Visual Sabotage Overlays: Ink Splat, Screen Quake, Fog Blind, Target Alert Banners
  */

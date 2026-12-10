@@ -1,5 +1,5 @@
 :root {
-  /* AirConsole Authentic Dark Charcoal Palette */
+  /* GameHub Authentic Dark Charcoal Palette */
   --bg-0: #121212;
   --bg-1: #1e1e1e;
   --bg-2: #252528;
@@ -13,7 +13,7 @@
   --text-1: #e4e4e7;
   --text-2: #b3b3b8;
 
-  /* AirConsole Signature Brand Accents */
+  /* GameHub Signature Brand Accents */
   --green: #35c255;
   --green-hover: #2eb34b;
   --green-lime: #7ce823;
@@ -59,7 +59,7 @@ button, select, input {
   color: inherit;
 }
 
-/* Shared AirConsole Brand Mark */
+/* Shared GameHub Brand Mark */
 .ac-brand {
   display: inline-flex;
   align-items: center;
@@ -92,7 +92,7 @@ button, select, input {
   display: block;
 }
 
-.ac-wordmark {
+.brand-wordmark {
   font-weight: 500;
   letter-spacing: -0.015em;
   color: #ffffff;
