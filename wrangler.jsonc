@@ -20,12 +20,6 @@
     "not_found_handling": "none"
   },
 
-  // Service Binding to same-account Workers (avoids Error 1042 on *.workers.dev subrequests)
-  "services": [
-    { "binding": "EVOWARS_SERVICE", "service": "3consoi-evowars" },
-    { "binding": "BALLPOOL_SERVICE", "service": "3consoi-8ballpool" }
-  ],
-
   // SQLite-backed Durable Objects (works on BOTH Cloudflare Workers Free and Paid plans!)
   "durable_objects": {
     "bindings": [
