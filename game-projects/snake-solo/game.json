@@ -1,0 +1,24 @@
+{
+  "id": "snake-solo",
+  "name": "Snake Solo",
+  "name_i18n": {
+    "en": "Snake Solo",
+    "vi": "Rắn Săn Mồi"
+  },
+  "description": "A simple single-player snake game. Play directly with keyboard, mouse, or touch.",
+  "description_i18n": {
+    "en": "A simple single-player snake game. Play directly with keyboard, mouse, or touch.",
+    "vi": "Game rắn săn mồi một người chơi. Chơi trực tiếp bằng bàn phím, chuột hoặc cảm ứng."
+  },
+  "author": "Game Library",
+  "minPlayers": 1,
+  "maxPlayers": 1,
+  "playMode": "offline",
+  "inputModes": ["keyboard", "mouse", "touch"],
+  "orientation": "landscape",
+  "engine": "html5",
+  "accent": "#38d99a",
+  "icon": "icon.svg",
+  "background": "cover.svg",
+  "tags": ["casual", "single-player"]
+}

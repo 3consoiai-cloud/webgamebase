@@ -39,7 +39,7 @@ Every host page (`/`, `/screen`, `/controller`, `/simulator`) includes an **`EN 
 ## Quick Start (Local Development) / Chạy thử Local
 
 ```bash
-cd cloudflare-worker
+# Run these commands from the project root
 npm install
 npm run dev
 ```
@@ -132,6 +132,41 @@ Then run `npm run deploy`.
      }
      ```
 2. Run `npm run build:games` (or `npm run deploy`, which runs it automatically).
+
+---
+
+## Admin Uploads / Upload game bằng trang Admin
+
+Admin-uploaded games are stored in a private R2 bucket and catalog metadata is stored in the existing SQLite `PlatformStoreDO`. The admin page is available at `/admin`. It accepts a built game folder (not the source project) containing `game.json`, `screen.html`, and `controller.html` at its root. Limits: 25 MB total and 300 files per game.
+
+### One-time Cloudflare setup
+
+1. Create the R2 bucket before the next GitHub build:
+
+   ```powershell
+   npx.cmd wrangler login
+   npx.cmd wrangler r2 bucket create airconsole-game-uploads
+   ```
+
+   The bucket name must match `wrangler.jsonc`.
+
+2. Deploy the current project from GitHub (or run `npm.cmd run deploy` locally).
+3. Set a long, unique admin password as a Worker secret. The current deployed Worker is named `webgamebase`:
+
+   ```powershell
+   npx.cmd wrangler secret put ADMIN_PASSWORD --name webgamebase
+   ```
+
+   If the Worker was renamed, use its current name. Do not put the password in GitHub or `wrangler.jsonc`.
+
+### Upload the sample Snake game
+
+1. Open `https://<your-worker>.workers.dev/admin` and sign in with the secret set above.
+2. Select the `game-projects/snake-solo/` folder.
+3. Choose **Giải đố & Casual**, **Offline / chơi đơn**, and 1–1 players, then select **Upload và lưu game**.
+4. Open `/screen?lang=vi`, connect one phone, and select **Rắn Săn Mồi**.
+
+The offline label means the game itself has no online matchmaking; the host website and room connection still require Internet. Uploaded HTML/JavaScript is executable on the site, so only upload game builds from sources you trust. R2 includes a monthly free allowance; monitor usage if you add large games or receive substantial traffic: [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 
 ---
 

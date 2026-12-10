@@ -619,14 +619,253 @@ async function fetchStaticAsset(env, pathname) {
 }
 
 async function loadGamesManifest(env) {
+  let games = [];
   try {
     const res = await fetchStaticAsset(env, "/api/games.json");
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data?.games) ? data.games : [];
+    if (res.ok) {
+      const data = await res.json();
+      games = Array.isArray(data?.games) ? data.games : [];
+    }
   } catch {
-    return [];
+    games = [];
   }
+  try {
+    const store = env.PLATFORM_STORE.get(env.PLATFORM_STORE.idFromName("global"));
+    const uploaded = await store.listAdminGames();
+    const enabled = Array.isArray(uploaded) ? uploaded.filter((game) => game.enabled) : [];
+    const baseIds = new Set(games.map((game) => game.id));
+    games.push(...enabled.filter((game) => !baseIds.has(game.id)));
+  } catch {
+    // Keep the static catalog available if the optional uploaded-game catalog is unavailable.
+  }
+  return games;
+}
+
+const ADMIN_COOKIE_NAME = "ac_admin_session";
+const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
+const ADMIN_CATEGORIES = new Set(["action", "racing", "fps", "board", "casual", "multiplayer"]);
+
+function base64UrlEncode(bytes) {
+  let binary = "";
+  for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+function base64UrlDecode(value) {
+  const normalized = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+  return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+}
+
+async function signAdminExpiry(secret, expiry) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    textEncoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  return base64UrlEncode(await crypto.subtle.sign("HMAC", key, textEncoder.encode(String(expiry))));
+}
+
+async function hasAdminSession(request, env) {
+  const secret = String(env.ADMIN_PASSWORD || "");
+  if (secret.length < 8) return false;
+  const cookie = request.headers.get("Cookie") || "";
+  const match = cookie.match(new RegExp(`(?:^|;\\s*)${ADMIN_COOKIE_NAME}=([^;]+)`));
+  if (!match) return false;
+  const [expiryText, signature, extra] = match[1].split(".");
+  const expiry = Number(expiryText);
+  if (extra || !Number.isInteger(expiry) || expiry <= Math.floor(Date.now() / 1000)) return false;
+  try {
+    const key = await crypto.subtle.importKey(
+      "raw",
+      textEncoder.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    return await crypto.subtle.verify("HMAC", key, base64UrlDecode(signature), textEncoder.encode(String(expiry)));
+  } catch {
+    return false;
+  }
+}
+
+function isSameOriginMutation(request, url) {
+  const origin = request.headers.get("Origin");
+  return !origin || origin.replace(/\/$/, "") === url.origin;
+}
+
+function uploadedGameIdIsValid(id) {
+  return /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(String(id || ""));
+}
+
+function safeUploadedPath(raw) {
+  const path = String(raw || "").replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!path || path.length > 240 || path.split("/").some((part) => !part || part === "." || part === "..")) return "";
+  if (path.split("/").some((part) => part.startsWith("."))) return "";
+  return path;
+}
+
+function getAdminStore(env) {
+  return env.PLATFORM_STORE.get(env.PLATFORM_STORE.idFromName("global"));
+}
+
+async function deleteUploadedGameAssets(bucket, id) {
+  let cursor;
+  do {
+    const page = await bucket.list({ prefix: `games/${id}/`, cursor, limit: 1000 });
+    const keys = page.objects.map((object) => object.key);
+    if (keys.length) await bucket.delete(keys);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+}
+
+async function handleAdminApi(request, env, url) {
+  const { pathname } = url;
+  const method = request.method.toUpperCase();
+  if (method === "GET" && pathname === "/api/admin/session") {
+    return jsonResponse({ configured: String(env.ADMIN_PASSWORD || "").length >= 8, authenticated: await hasAdminSession(request, env) }, url);
+  }
+
+  if (method === "POST" && pathname === "/api/admin/login") {
+    if (!isSameOriginMutation(request, url)) return jsonResponse({ error: "Origin not allowed" }, url, 403);
+    const secret = String(env.ADMIN_PASSWORD || "");
+    if (secret.length < 8) return jsonResponse({ error: "Admin password is not configured. Set ADMIN_PASSWORD as a Worker secret (8+ characters)." }, url, 503);
+    let body;
+    try { body = await request.json(); } catch { body = {}; }
+    const supplied = String(body?.password || "");
+    if (supplied.length > 256 || supplied !== secret) return jsonResponse({ error: "Mật khẩu admin không đúng." }, url, 401);
+    const expiry = Math.floor(Date.now() / 1000) + ADMIN_SESSION_SECONDS;
+    const signature = await signAdminExpiry(secret, expiry);
+    const headers = new Headers({ "Set-Cookie": `${ADMIN_COOKIE_NAME}=${expiry}.${signature}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ADMIN_SESSION_SECONDS}` });
+    return jsonResponse({ ok: true }, url, 200, Object.fromEntries(headers.entries()));
+  }
+
+  if (method === "POST" && pathname === "/api/admin/logout") {
+    return jsonResponse({ ok: true }, url, 200, { "Set-Cookie": `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
+  }
+
+  if (!(await hasAdminSession(request, env))) return jsonResponse({ error: "Cần đăng nhập admin." }, url, 401);
+  if (!isSameOriginMutation(request, url) && method !== "GET") return jsonResponse({ error: "Origin not allowed" }, url, 403);
+
+  if (method === "GET" && pathname === "/api/admin/games") {
+    return jsonResponse({ games: await getAdminStore(env).listAdminGames() }, url);
+  }
+
+  if (method === "POST" && pathname === "/api/admin/games") {
+    if (!env.GAME_ASSETS) return jsonResponse({ error: "R2 binding GAME_ASSETS chưa được cấu hình." }, url, 503);
+    const contentLength = Number(request.headers.get("Content-Length") || 0);
+    if (contentLength > 30 * 1024 * 1024) return jsonResponse({ error: "Gói game vượt giới hạn upload 30 MB." }, url, 413);
+    let form;
+    try { form = await request.formData(); } catch { return jsonResponse({ error: "Không đọc được dữ liệu upload." }, url, 400); }
+
+    const id = String(form.get("id") || "").trim().toLowerCase();
+    const name = String(form.get("name") || "").trim().slice(0, 80);
+    const description = String(form.get("description") || "").trim().slice(0, 500);
+    const category = String(form.get("category") || "casual");
+    const playMode = String(form.get("playMode") || "offline");
+    const minPlayers = Math.max(1, Math.min(16, Number(form.get("minPlayers")) || 1));
+    const maxPlayers = Math.max(minPlayers, Math.min(16, Number(form.get("maxPlayers")) || minPlayers));
+    const enabled = form.get("enabled") === "true";
+    if (!uploadedGameIdIsValid(id) || !name || !ADMIN_CATEGORIES.has(category) || !["offline", "same_room", "online"].includes(playMode)) {
+      return jsonResponse({ error: "Thông tin game không hợp lệ." }, url, 400);
+    }
+
+    const pathsRaw = String(form.get("paths") || "[]");
+    let paths;
+    try { paths = JSON.parse(pathsRaw); } catch { paths = null; }
+    const files = form.getAll("files").filter((file) => file && typeof file.stream === "function");
+    if (!Array.isArray(paths) || paths.length !== files.length || files.length < 3 || files.length > 300) {
+      return jsonResponse({ error: "Chọn thư mục game có tối đa 300 file." }, url, 400);
+    }
+
+    const entries = [];
+    let totalBytes = 0;
+    for (let index = 0; index < files.length; index++) {
+      const path = safeUploadedPath(paths[index]);
+      if (!path) return jsonResponse({ error: "Tên hoặc đường dẫn file không hợp lệ." }, url, 400);
+      totalBytes += Number(files[index].size) || 0;
+      entries.push({ file: files[index], path });
+    }
+    if (totalBytes > 25 * 1024 * 1024) return jsonResponse({ error: "Tổng dung lượng game vượt giới hạn 25 MB." }, url, 413);
+    const byPath = new Map(entries.map((entry) => [entry.path, entry.file]));
+    const manifestFile = byPath.get("game.json");
+    if (!manifestFile) return jsonResponse({ error: "Thư mục cần có game.json ở cấp gốc." }, url, 400);
+    let sourceManifest;
+    try { sourceManifest = JSON.parse(await manifestFile.text()); } catch { return jsonResponse({ error: "game.json không phải JSON hợp lệ." }, url, 400); }
+    if (sourceManifest.id && String(sourceManifest.id).toLowerCase() !== id) return jsonResponse({ error: "ID trong game.json phải trùng ID nhập trên form." }, url, 400);
+
+    const requiresRoom = maxPlayers >= 2;
+    if (requiresRoom && (!byPath.has("screen.html") || !byPath.has("controller.html"))) {
+      return jsonResponse({ error: "Game từ 2 người trở lên cần có screen.html và controller.html ở cấp gốc." }, url, 400);
+    }
+    if (!requiresRoom && !byPath.has("player.html")) {
+      return jsonResponse({ error: "Game một người cần có player.html ở cấp gốc để chơi trực tiếp." }, url, 400);
+    }
+
+    const staticResponse = await fetchStaticAsset(env, "/api/games.json");
+    const staticManifest = staticResponse.ok ? await staticResponse.json() : { games: [] };
+    if ((staticManifest.games || []).some((game) => game.id === id)) return jsonResponse({ error: "ID này đã được dùng bởi game có sẵn." }, url, 409);
+
+    const categoryTag = category === "casual" ? "puzzle" : category;
+    const iconPath = safeUploadedPath(sourceManifest.icon || "icon.svg");
+    const coverPath = safeUploadedPath(sourceManifest.background || sourceManifest.cover || sourceManifest.icon || "icon.svg");
+    const metadata = {
+      id, name, name_i18n: { en: name, vi: String(form.get("nameVi") || name).trim().slice(0, 80) },
+      description, description_i18n: { en: description, vi: String(form.get("descriptionVi") || description).trim().slice(0, 500) },
+      author: String(form.get("author") || "Game Library").trim().slice(0, 80),
+      minPlayers, maxPlayers, orientation: sourceManifest.orientation === "portrait" ? "portrait" : "landscape",
+      accent: /^#[0-9a-f]{6}$/i.test(String(sourceManifest.accent || "")) ? sourceManifest.accent : "#22d3ee",
+      iconUrl: byPath.has(iconPath) ? `/games/${encodeURIComponent(id)}/${iconPath.split("/").map(encodeURIComponent).join("/")}` : null,
+      backgroundUrl: byPath.has(coverPath) ? `/games/${encodeURIComponent(id)}/${coverPath.split("/").map(encodeURIComponent).join("/")}` : null,
+      tags: [categoryTag, requiresRoom ? (playMode === "online" ? "online" : "local") : "single-player", `${minPlayers}-${maxPlayers}P`],
+      category, playMode, source: "uploaded", engine: String(sourceManifest.engine || "html5"),
+      requiresRoom,
+      inputModes: [...new Set(form.getAll("inputModes").map((mode) => String(mode)).filter((mode) => ["keyboard", "mouse", "touch", "controller"].includes(mode)))],
+      hasTranslation: byPath.has("translation.json"),
+      playerUrl: requiresRoom ? null : `/games/${encodeURIComponent(id)}/player.html`,
+      screenUrl: requiresRoom ? `/games/${encodeURIComponent(id)}/screen.html` : null,
+      controllerUrl: requiresRoom ? `/games/${encodeURIComponent(id)}/controller.html` : null,
+      enabled, createdAt: Date.now(), updatedAt: Date.now(),
+    };
+
+    const uploadedKeys = [];
+    try {
+      for (const { file, path } of entries) {
+        const ext = path.slice(path.lastIndexOf(".")).toLowerCase();
+        const key = `games/${id}/${path}`;
+        await env.GAME_ASSETS.put(key, file.stream(), {
+          httpMetadata: { contentType: INNER_MIME_TYPES[ext] || file.type || "application/octet-stream", cacheControl: ext === ".html" ? "no-cache" : "public, max-age=3600" },
+        });
+        uploadedKeys.push(key);
+      }
+      await getAdminStore(env).saveAdminGame(metadata);
+    } catch {
+      for (const key of uploadedKeys) await env.GAME_ASSETS.delete(key);
+      return jsonResponse({ error: "Lưu game thất bại. Kiểm tra R2 bucket và thử lại." }, url, 500);
+    }
+    return jsonResponse({ ok: true, game: metadata }, url, 201);
+  }
+
+  const match = pathname.match(/^\/api\/admin\/games\/([^/]+)(?:\/(status))?$/);
+  if (match) {
+    const id = decodeURIComponent(match[1]);
+    if (method === "PATCH" && match[2] === "status") {
+      let body;
+      try { body = await request.json(); } catch { body = {}; }
+      const enabled = Boolean(body?.enabled);
+      const result = await getAdminStore(env).setAdminGameEnabled(id, enabled);
+      return result ? jsonResponse({ ok: true, enabled }, url) : jsonResponse({ error: "Không tìm thấy game." }, url, 404);
+    }
+    if (method === "DELETE" && !match[2]) {
+      const result = await getAdminStore(env).deleteAdminGame(id);
+      if (!result) return jsonResponse({ error: "Không tìm thấy game." }, url, 404);
+      if (env.GAME_ASSETS) await deleteUploadedGameAssets(env.GAME_ASSETS, id);
+      return jsonResponse({ ok: true }, url);
+    }
+  }
+  return jsonResponse({ error: "Không tìm thấy admin API." }, url, 404);
 }
 
 function normalizeLanguage(lang) {
@@ -690,6 +929,16 @@ async function loadGameTranslations(env, gameId, language) {
     }
   } catch {
     // ignore invalid/missing translation.json
+  }
+
+  try {
+    const game = await getAdminStore(env).getAdminGame(cleanId);
+    if (game?.enabled && env.GAME_ASSETS) {
+      const object = await env.GAME_ASSETS.get(`games/${cleanId}/translation.json`);
+      if (object) return extractLanguageTranslations(await object.json(), lang);
+    }
+  } catch {
+    // An uploaded game without translations can still run normally.
   }
 
   // Fallback legacy paths: translations/<lang>.json or translations.json
@@ -898,6 +1147,13 @@ export class PlatformStoreDO extends DurableObject {
       );
       CREATE INDEX IF NOT EXISTS idx_venue_lb_day
         ON venue_leaderboard (venue, day, score DESC, updated_at DESC);
+      CREATE TABLE IF NOT EXISTS admin_games (
+        id TEXT PRIMARY KEY,
+        metadata TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
     `);
   }
 
@@ -1237,6 +1493,59 @@ export class PlatformStoreDO extends DurableObject {
         updatedAt: Number(r.updated_at) || 0,
       })),
     };
+  }
+
+  async listAdminGames() {
+    return this.sql.exec(
+      "SELECT metadata, enabled, created_at, updated_at FROM admin_games ORDER BY updated_at DESC"
+    ).toArray().map((row) => ({
+      ...JSON.parse(row.metadata),
+      enabled: Boolean(row.enabled),
+      createdAt: Number(row.created_at) || 0,
+      updatedAt: Number(row.updated_at) || 0,
+    }));
+  }
+
+  async getAdminGame(id) {
+    const rows = this.sql.exec("SELECT metadata, enabled, created_at, updated_at FROM admin_games WHERE id = ?", id).toArray();
+    if (!rows.length) return null;
+    const row = rows[0];
+    return {
+      ...JSON.parse(row.metadata),
+      enabled: Boolean(row.enabled),
+      createdAt: Number(row.created_at) || 0,
+      updatedAt: Number(row.updated_at) || 0,
+    };
+  }
+
+  async saveAdminGame(game) {
+    const now = Date.now();
+    this.sql.exec(
+      `INSERT INTO admin_games (id, metadata, enabled, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         metadata = excluded.metadata,
+         enabled = excluded.enabled,
+         updated_at = excluded.updated_at`,
+      game.id,
+      JSON.stringify(game),
+      game.enabled ? 1 : 0,
+      Number(game.createdAt) || now,
+      now
+    );
+    return { ok: true };
+  }
+
+  async setAdminGameEnabled(id, enabled) {
+    this.sql.exec("UPDATE admin_games SET enabled = ?, updated_at = ? WHERE id = ?", enabled ? 1 : 0, Date.now(), id);
+    return Boolean(await this.getAdminGame(id));
+  }
+
+  async deleteAdminGame(id) {
+    const existing = await this.getAdminGame(id);
+    if (!existing) return false;
+    this.sql.exec("DELETE FROM admin_games WHERE id = ?", id);
+    return true;
   }
 }
 
@@ -2883,6 +3192,18 @@ export default {
     const { pathname } = url;
     const method = request.method.toUpperCase();
 
+    if (pathname.startsWith("/api/admin/")) {
+      return handleAdminApi(request, env, url);
+    }
+
+    if (pathname === "/admin" || pathname === "/admin/") {
+      const res = await fetchStaticAsset(env, "/admin.html");
+      return withSecurityHeaders(res, url, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+    }
+
     // 1. Allocate a new 6-digit room & register (CF-Connecting-IP -> code)
     if (pathname === "/api/rooms" && method === "POST") {
       const ip = getClientIp(request);
@@ -2932,14 +3253,22 @@ export default {
 
     // 3. Games manifest via Workers Static Assets
     if (pathname === "/api/games" && method === "GET") {
-      const res = await fetchStaticAsset(env, "/api/games.json");
-      if (!res.ok) {
-        return jsonResponse({ games: [] }, url, 200);
-      }
-      return withSecurityHeaders(res, url, {
-        "Content-Type": "application/json; charset=utf-8",
-        "Cache-Control": "public, max-age=60",
+      return jsonResponse({ games: await loadGamesManifest(env) }, url, 200, {
+        "Cache-Control": "no-store",
       });
+    }
+
+    // Single-player games launch directly without creating a room.
+    const soloMatch = pathname.match(/^\/play\/([a-z0-9-]+)\/?$/i);
+    if (soloMatch && (method === "GET" || method === "HEAD")) {
+      const gameId = decodeURIComponent(soloMatch[1]);
+      const games = await loadGamesManifest(env);
+      const game = games.find((item) => item.id === gameId && item.enabled !== false);
+      if (!game) return withSecurityHeaders(new Response("Game Not Found", { status: 404 }), url);
+      const requiresRoom = game.requiresRoom === true || Number(game.maxPlayers) >= 2;
+      const entry = game.playerUrl || (game.source === "uploaded" && !requiresRoom ? `/games/${encodeURIComponent(game.id)}/player.html` : null);
+      if (requiresRoom || !entry) return withSecurityHeaders(new Response("This game requires a room", { status: 409 }), url);
+      return withSecurityHeaders(Response.redirect(new URL(entry, url.origin).toString(), 302), url);
     }
 
     // Portal SDK optional player-profile stub (prevents 404 noise from CrazyGames/VPS wrappers)
@@ -3164,6 +3493,16 @@ export default {
         (method === "GET" || method === "HEAD") &&
         request.headers.get("Sec-Fetch-Dest") === "document"
       ) {
+        if (/^\/games\/[^/]+\/player\.html$/i.test(pathname)) {
+          const gameId = decodeURIComponent(pathname.split("/")[2]);
+          const games = await loadGamesManifest(env);
+          const game = games.find((item) => item.id === gameId && item.enabled !== false);
+          if (game && Number(game.maxPlayers) < 2 && game.source === "uploaded") {
+            // Solo player pages are intentionally opened as documents.
+          } else if (!game || Number(game.maxPlayers) >= 2) {
+            return withSecurityHeaders(new Response("Game Not Found", { status: 404 }), url);
+          }
+        }
         if (/^\/games\/[^/]+\/screen\.html$/i.test(pathname)) {
           return withSecurityHeaders(
             Response.redirect(new URL(`/screen${url.search}`, url.origin).toString(), 302),
@@ -3191,6 +3530,28 @@ export default {
       const portalGame = PORTAL_GAMES_BY_ID.get(gameId);
       if (portalGame) {
         return handlePortalGameRequest(request, env, url, portalGame, subPath);
+      }
+
+      const uploadedGame = await getAdminStore(env).getAdminGame(gameId);
+      if (uploadedGame?.enabled && env.GAME_ASSETS) {
+        let decodedPath;
+        try { decodedPath = decodeURIComponent(subPath); } catch {
+          return withSecurityHeaders(new Response("Bad Request", { status: 400 }), url);
+        }
+        const cleanPath = safeUploadedPath(decodedPath);
+        if (!cleanPath) return withSecurityHeaders(new Response("Not Found", { status: 404 }), url);
+        const object = await env.GAME_ASSETS.get(`games/${gameId}/${cleanPath}`);
+        if (object) {
+          const headers = new Headers();
+          object.writeHttpMetadata(headers);
+          headers.set("ETag", object.httpEtag);
+          if (!headers.has("Content-Type")) {
+            const ext = cleanPath.slice(cleanPath.lastIndexOf(".")).toLowerCase();
+            headers.set("Content-Type", INNER_MIME_TYPES[ext] || "application/octet-stream");
+          }
+          headers.set("Cache-Control", cleanPath.endsWith(".html") ? "no-cache" : "public, max-age=3600");
+          return withSecurityHeaders(new Response(method === "HEAD" ? null : object.body, { headers }), url);
+        }
       }
 
       const res = await fetchStaticAsset(env, pathname);

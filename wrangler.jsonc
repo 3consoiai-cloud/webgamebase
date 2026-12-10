@@ -20,6 +20,11 @@
     "not_found_handling": "none"
   },
 
+  // Admin-uploaded game bundles (create this bucket once with Wrangler or Dashboard)
+  "r2_buckets": [
+    { "binding": "GAME_ASSETS", "bucket_name": "airconsole-game-uploads" }
+  ],
+
   // SQLite-backed Durable Objects (works on BOTH Cloudflare Workers Free and Paid plans!)
   "durable_objects": {
     "bindings": [
@@ -37,7 +42,7 @@
   // Runtime environment flags (override for production via Cloudflare Dashboard or wrangler.jsonc)
   "vars": {
     "ENABLE_SIMULATOR": "false",
-    "AUTO_ROLE_REDIRECT": "true",
+    "AUTO_ROLE_REDIRECT": "false",
     "ALLOWED_ORIGINS": "",
     "MAX_CONTROLLERS": "16",
     "MSG_RATE_LIMIT_PER_SEC": "30"

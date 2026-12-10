@@ -2803,7 +2803,7 @@
       if (!tvCatBar) return;
       const counts = i18n.getCategoryCounts(availableGames);
       tvCatBar.innerHTML = "";
-      i18n.CATEGORIES.forEach((cat) => {
+      i18n.CATEGORIES.filter((item) => item.id === "all" || counts[item.id] > 0).forEach((cat) => {
         const isActive = storeCategory === cat.id;
         const isFocused = storeView === "browse" && storeFocusArea === "cats" && isActive;
         const btn = document.createElement("button");

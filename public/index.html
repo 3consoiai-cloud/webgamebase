@@ -1032,6 +1032,9 @@
       color: #cbd5e1;
     }
 
+    .game-launch-btn { border:1px solid rgba(53,194,85,.55); border-radius:8px; background:rgba(53,194,85,.16); color:#b8f7ca; padding:5px 10px; font:inherit; font-size:11px; font-weight:800; white-space:nowrap; cursor:pointer; }
+    .game-launch-btn:hover { background:rgba(53,194,85,.3); }
+
     .game-room-badge {
       display: inline-flex;
       align-items: center;
@@ -1392,7 +1395,7 @@
     <section id="games">
       <div class="section-header-center">
         <h3 id="catalog-headline">Games for every group and mood</h3>
-        <p id="catalog-sub">Play local multiplayer games together on one screen using smartphones as controllers. Join a room to unlock and launch any title in your library.</p>
+        <p id="catalog-sub">Chơi game 1 người trực tiếp bằng bàn phím hoặc chuột; game nhiều người sẽ chơi qua room.</p>
       </div>
 
       <div class="catalog-meta-bar">
@@ -1404,7 +1407,7 @@
         </div>
         <span class="room-only-banner">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span data-i18n="launcher.games_room_only_note">Games can only be selected and played after joining a room</span>
+          <span>Game đơn chơi trực tiếp · Game nhiều người cần tạo room</span>
         </span>
       </div>
 
@@ -1523,7 +1526,7 @@
       if (!launcherCatBar) return;
       const counts = i18n.getCategoryCounts(games);
       launcherCatBar.innerHTML = "";
-      for (const cat of i18n.CATEGORIES) {
+      for (const cat of i18n.CATEGORIES.filter((item) => item.id === "all" || counts[item.id] > 0)) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "cat-chip" + (activeCategory === cat.id ? " active" : "");
@@ -1640,6 +1643,19 @@
           b.className = "game-mini-tag tag-sb";
           b.textContent = i18n.t("ctrl.badge_split_brain");
           badgesTop.appendChild(b);
+        } else if (!isFps && g.category) {
+          const categoryLabels = {
+            action: { en: "Action", vi: "Hành động" },
+            racing: { en: "Racing", vi: "Đua xe" },
+            fps: { en: "FPS", vi: "Bắn súng" },
+            board: { en: "Board & Card", vi: "Bàn cờ & Bài" },
+            casual: { en: "Puzzle & Casual", vi: "Giải đố" },
+            multiplayer: { en: "Multiplayer", vi: "Nhiều người" },
+          };
+          const b = document.createElement("span");
+          b.className = "game-mini-tag";
+          b.textContent = (categoryLabels[g.category] || {})[i18n.getLang()] || g.category;
+          badgesTop.appendChild(b);
         } else if (!isFps && Array.isArray(g.tags)) {
           const genre = g.tags.find((t) => !/^(portal|local|cloudflare|sdk.*|\d+(-\d+)?p)$/i.test(String(t || "").trim()));
           if (genre) {
@@ -1648,6 +1664,16 @@
             b.textContent = genre;
             badgesTop.appendChild(b);
           }
+        }
+        if (g.playMode) {
+          const mode = document.createElement("span");
+          mode.className = "game-mini-tag";
+          mode.textContent = g.playMode === "offline"
+            ? "Offline"
+            : g.playMode === "same_room"
+              ? (i18n.getLang() === "vi" ? "Cùng phòng" : "Same room")
+              : (i18n.getLang() === "vi" ? "Online" : "Online");
+          badgesTop.appendChild(mode);
         }
         if (badgesTop.childNodes.length) card.appendChild(badgesTop);
 
@@ -1678,15 +1704,20 @@
 
         const footEl = document.createElement("div");
         footEl.className = "game-footer";
+        const solo = Number(g.maxPlayers) < 2 && (g.playerUrl || g.source === "uploaded");
         footEl.innerHTML = `
-          <span class="game-room-badge">${lockSvg}<span>${escapeHtml(i18n.t("launcher.game_room_badge"))}</span></span>
-          <span class="game-author">${escapeHtml(g.author || "")}</span>
+          <span class="game-room-badge">${solo ? "⌨" : lockSvg}<span>${solo ? "Chơi trực tiếp" : escapeHtml(i18n.t("launcher.game_room_badge"))}</span></span>
+          ${solo ? `<button class="game-launch-btn" type="button" data-play-game="${escapeHtml(g.id)}">Chơi ngay</button>` : `<span class="game-author">${escapeHtml(g.author || "")}</span>`}
         `;
         card.appendChild(footEl);
 
         frag.appendChild(card);
       });
       grid.appendChild(frag);
+      grid.querySelectorAll("button[data-play-game]").forEach((button) => button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        window.location.href = `/play/${encodeURIComponent(button.dataset.playGame)}`;
+      }));
     }
 
     function renderLauncher(forceCatalog = false) {

@@ -559,6 +559,7 @@
     if (!game) return false;
     const cat = String(categoryId || "all").toLowerCase();
     if (cat === "all") return true;
+    if (String(game.category || "").toLowerCase() === cat) return true;
     const tags = getTagSet(game);
     if (cat === "multiplayer") {
       return (Number(game.maxPlayers) || 1) >= 2 || hasSplitBrain(game);

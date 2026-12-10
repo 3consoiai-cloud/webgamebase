@@ -361,3 +361,9 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# Node / Wrangler local state and secrets
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
