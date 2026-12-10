@@ -776,8 +776,8 @@ async function handleAdminApi(request, env, url) {
     let paths;
     try { paths = JSON.parse(pathsRaw); } catch { paths = null; }
     const files = form.getAll("files").filter((file) => file && typeof file.stream === "function");
-    if (!Array.isArray(paths) || paths.length !== files.length || files.length < 3 || files.length > 300) {
-      return jsonResponse({ error: "Chọn thư mục game có tối đa 300 file." }, url, 400);
+    if (!Array.isArray(paths) || paths.length !== files.length || files.length < 2 || files.length > 300) {
+      return jsonResponse({ error: "Gói game cần có từ 2 đến 300 file." }, url, 400);
     }
 
     const entries = [];

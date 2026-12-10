@@ -29,7 +29,8 @@
         <form id="upload-form" class="card">
           <h2 class="section-title">Upload game</h2>
           <div class="notice">Gói upload tối đa 25 MB, tối đa 300 file. Chỉ upload game anh tin cậy; mã HTML/JavaScript của game sẽ được chạy trên website.</div>
-          <div class="field filebox"><label for="game-folder">Thư mục game đã build</label><input id="game-folder" type="file" webkitdirectory directory multiple required><div id="file-list" class="file-list">Chưa chọn thư mục.</div></div>
+          <div class="field filebox"><label for="game-folder">Chọn thư mục game</label><input id="game-folder" type="file" webkitdirectory directory multiple><div class="helper">Hoặc chọn file ZIP ở ô bên dưới. Trong gói cần có game.json và các file game.</div></div>
+          <div class="field filebox"><label for="game-zip">Chọn file ZIP</label><input id="game-zip" type="file" accept=".zip,application/zip"><div id="file-list" class="file-list">Chưa chọn thư mục hoặc file ZIP.</div></div>
           <div class="grid">
             <div class="field"><label for="game-id">ID (chữ thường, số, dấu -)</label><input id="game-id" name="id" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxlength="48" required placeholder="snake-solo"></div>
             <div class="field"><label for="game-name">Tên game</label><input id="game-name" name="name" maxlength="80" required></div>
@@ -54,7 +55,7 @@
 (() => {
   const $ = (selector) => document.querySelector(selector);
   const loginPanel = $("#login-panel"), adminPanel = $("#admin-panel"), logoutButton = $("#logout");
-  let selectedFiles = [];
+  let selectedFiles = [], selectedPaths = [];
   function escapeHtml(value) { return String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[char])); }
   async function api(path, options = {}) {
     const response = await fetch(path, { credentials: "same-origin", ...options });
@@ -77,9 +78,71 @@
     const root = $("#game-list"); root.innerHTML = '<div class="empty">Đang tải...</div>';
     try {
       const { games } = await api("/api/admin/games");
-      if (!games.length) { root.innerHTML = '<div class="empty">Chưa có game upload. Chọn folder game ở khung bên trái để bắt đầu.</div>'; return; }
+      if (!games.length) { root.innerHTML = '<div class="empty">Chưa có game upload. Chọn thư mục hoặc file ZIP ở khung bên trái để bắt đầu.</div>'; return; }
       root.innerHTML = games.map((game) => `<article class="game"><div><h3>${escapeHtml(game.name)} <span class="pill ${game.enabled ? "" : "off"}">${game.enabled ? "Đang hiện" : "Đã tắt"}</span></h3><p>${escapeHtml(game.id)} · ${escapeHtml(game.category)} · ${game.maxPlayers >= 2 ? "Cần room" : "Chơi trực tiếp"} · ${game.playMode === "offline" ? "Offline" : game.playMode === "same_room" ? "Cùng màn hình" : "Online"} · ${game.minPlayers}-${game.maxPlayers} người</p></div><div class="game-actions"><button class="btn small" data-action="toggle" data-id="${escapeHtml(game.id)}" data-enabled="${!game.enabled}">${game.enabled ? "Tắt" : "Bật"}</button><button class="btn danger small" data-action="delete" data-id="${escapeHtml(game.id)}">Xóa</button></div></article>`).join("");
     } catch (error) { root.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`; }
+  }
+  function removeCommonRoot(paths) {
+    const roots = paths.map((path) => path.split("/")[0]);
+    return paths.every((path) => path.includes("/") && roots.every((root) => root === roots[0]))
+      ? paths.map((path) => path.slice(roots[0].length + 1))
+      : paths;
+  }
+  async function readZip(file) {
+    if (file.size > 30 * 1024 * 1024) throw new Error("File ZIP vượt giới hạn 30 MB.");
+    const bytes = new Uint8Array(await file.arrayBuffer()), view = new DataView(bytes.buffer);
+    let end = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 65535); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+    if (end < 0) throw new Error("File ZIP không hợp lệ hoặc chưa hoàn tất.");
+    const count = view.getUint16(end + 10, true), centralOffset = view.getUint32(end + 16, true);
+    if (count === 0xffff || centralOffset === 0xffffffff) throw new Error("Chưa hỗ trợ ZIP64. Hãy tạo ZIP thường.");
+    if (count > 300) throw new Error("ZIP có quá 300 file.");
+    const decoder = new TextDecoder("utf-8", { fatal: true }), extracted = [], paths = [];
+    let offset = centralOffset, total = 0;
+    for (let i = 0; i < count; i++) {
+      if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) throw new Error("Danh sách file trong ZIP bị lỗi.");
+      const flags = view.getUint16(offset + 8, true), method = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true), size = view.getUint32(offset + 24, true);
+      const nameLength = view.getUint16(offset + 28, true), extraLength = view.getUint16(offset + 30, true), commentLength = view.getUint16(offset + 32, true);
+      const externalAttributes = view.getUint32(offset + 38, true), localOffset = view.getUint32(offset + 42, true);
+      if (offset + 46 + nameLength + extraLength + commentLength > bytes.length) throw new Error("Đường dẫn file trong ZIP bị lỗi.");
+      const originalPath = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength)).replace(/\\/g, "/");
+      offset += 46 + nameLength + extraLength + commentLength;
+      if (!originalPath || originalPath.endsWith("/")) continue;
+      const unixType = (externalAttributes >>> 16) & 0xf000;
+      if (unixType === 0xa000) continue;
+      if (flags & 1) throw new Error("ZIP có đặt mật khẩu chưa được hỗ trợ.");
+      if (method !== 0 && method !== 8) throw new Error("ZIP dùng kiểu nén chưa được hỗ trợ.");
+      if (size > 25 * 1024 * 1024 || total + size > 25 * 1024 * 1024) throw new Error("Dung lượng sau khi giải nén vượt 25 MB.");
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("Dữ liệu file trong ZIP bị lỗi.");
+      const localNameLength = view.getUint16(localOffset + 26, true), localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength, dataEnd = dataStart + compressedSize;
+      if (dataEnd > bytes.length) throw new Error("Dữ liệu file trong ZIP bị cắt.");
+      let content = bytes.slice(dataStart, dataEnd);
+      if (method === 8) {
+        if (typeof DecompressionStream === "undefined") throw new Error("Trình duyệt không hỗ trợ giải nén ZIP này. Hãy cập nhật Chrome hoặc Edge.");
+        try { content = new Uint8Array(await new Response(new Blob([content]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()); }
+        catch { throw new Error("Không giải nén được ZIP. Hãy tạo lại ZIP thông thường, không đặt mật khẩu."); }
+      }
+      if (content.byteLength !== size) throw new Error("Kích thước file sau giải nén không khớp.");
+      total += size; paths.push(originalPath); extracted.push(new File([content], originalPath.split("/").pop(), { type: "application/octet-stream" }));
+    }
+    if (!extracted.length) throw new Error("ZIP không có file để upload.");
+    return { files: extracted, paths: removeCommonRoot(paths) };
+  }
+  async function populateFromManifest() {
+    const index = selectedPaths.findIndex((path) => path.toLowerCase() === "game.json" || path.toLowerCase().endsWith("/game.json"));
+    if (index < 0) return;
+    try {
+      const data = JSON.parse(await selectedFiles[index].text());
+      if (data.id) $("#game-id").value = data.id; if (data.name) $("#game-name").value = data.name;
+      if (data.name_i18n?.vi) $("#game-name-vi").value = data.name_i18n.vi; if (data.description) $("#description").value = data.description;
+      if (data.description_i18n?.vi) $("#description-vi").value = data.description_i18n.vi;
+      if (data.minPlayers) $("#min-players").value = data.minPlayers; if (data.maxPlayers) $("#max-players").value = data.maxPlayers;
+      if (Array.isArray(data.inputModes)) document.querySelectorAll('input[name="inputModes"]').forEach((input) => { input.checked = data.inputModes.includes(input.value); });
+    } catch { $("#upload-status").textContent = "Không đọc được game.json."; }
   }
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault(); const status = $("#login-status"); status.textContent = "Đang đăng nhập...";
@@ -88,31 +151,31 @@
   });
   logoutButton.addEventListener("click", async () => { await api("/api/admin/logout", { method: "POST" }).catch(() => {}); showAuthenticated(false); });
   $("#refresh").addEventListener("click", loadGames);
+  function showSelectedFiles(label) { const size = selectedFiles.reduce((sum, file) => sum + file.size, 0); $("#file-list").textContent = selectedFiles.length ? `${label}: ${selectedFiles.length} file · ${(size / 1024 / 1024).toFixed(2)} MB` : "Chưa chọn thư mục hoặc file ZIP."; }
   $("#game-folder").addEventListener("change", async (event) => {
-    selectedFiles = Array.from(event.target.files || []);
-    $("#file-list").textContent = selectedFiles.length ? `${selectedFiles.length} file · ${(selectedFiles.reduce((sum, file) => sum + file.size, 0) / 1024 / 1024).toFixed(2)} MB` : "Chưa chọn thư mục.";
-    const manifest = selectedFiles.find((file) => file.name.toLowerCase() === "game.json");
-    if (manifest) {
-      try { const data = JSON.parse(await manifest.text()); if (data.id) $("#game-id").value = data.id; if (data.name) $("#game-name").value = data.name; if (data.name_i18n?.vi) $("#game-name-vi").value = data.name_i18n.vi; if (data.description) $("#description").value = data.description; if (data.description_i18n?.vi) $("#description-vi").value = data.description_i18n.vi; if (data.minPlayers) $("#min-players").value = data.minPlayers; if (data.maxPlayers) $("#max-players").value = data.maxPlayers; if (Array.isArray(data.inputModes)) document.querySelectorAll('input[name="inputModes"]').forEach((input) => { input.checked = data.inputModes.includes(input.value); }); }
-      catch { $("#upload-status").textContent = "Không đọc được game.json."; }
-    }
+    const files = Array.from(event.target.files || []); if (!files.length) return;
+    $("#game-zip").value = ""; selectedFiles = files; selectedPaths = files.map((file) => file.webkitRelativePath || file.name);
+    selectedPaths = removeCommonRoot(selectedPaths); showSelectedFiles("Thư mục"); await populateFromManifest();
+  });
+  $("#game-zip").addEventListener("change", async (event) => {
+    const archive = event.target.files?.[0]; if (!archive) return;
+    $("#game-folder").value = ""; $("#file-list").textContent = "Đang giải nén ZIP trong trình duyệt...";
+    try { const result = await readZip(archive); selectedFiles = result.files; selectedPaths = result.paths; showSelectedFiles("ZIP"); await populateFromManifest(); }
+    catch (error) { selectedFiles = []; selectedPaths = []; $("#file-list").textContent = "Không đọc được file ZIP."; $("#upload-status").textContent = error.message; }
   });
   $("#upload-form").addEventListener("submit", async (event) => {
     const formElement = event.currentTarget;
     event.preventDefault(); const status = $("#upload-status"), button = $("#upload-button");
-    if (!selectedFiles.length) { status.textContent = "Hãy chọn thư mục game trước."; return; }
-    if (selectedFiles.length > 300 || selectedFiles.reduce((sum, file) => sum + file.size, 0) > 25 * 1024 * 1024) { status.textContent = "Thư mục vượt giới hạn 300 file hoặc 25 MB."; return; }
-    const paths = selectedFiles.map((file) => file.webkitRelativePath || file.name);
-    const roots = paths.map((path) => path.split("/")[0]);
-    const commonRoot = paths.every((path) => path.includes("/")) && roots.every((root) => root === roots[0]) ? roots[0] + "/" : "";
-    const normalizedPaths = paths.map((path) => commonRoot ? path.slice(commonRoot.length) : path);
+    if (!selectedFiles.length) { status.textContent = "Hãy chọn thư mục game hoặc file ZIP trước."; return; }
+    if (selectedFiles.length > 300 || selectedFiles.reduce((sum, file) => sum + file.size, 0) > 25 * 1024 * 1024) { status.textContent = "Gói game vượt giới hạn 300 file hoặc 25 MB sau giải nén."; return; }
+    const normalizedPaths = selectedPaths;
     const data = new FormData(formElement);
     data.delete("folder"); data.delete("files"); data.delete("paths");
     data.set("playMode", $("#mode").value); data.set("enabled", $("#enabled").checked ? "true" : "false");
     data.append("paths", JSON.stringify(normalizedPaths));
     selectedFiles.forEach((file) => data.append("files", file, file.name));
     button.disabled = true; status.textContent = "Đang upload game lên R2...";
-    try { await api("/api/admin/games", { method: "POST", body: data }); status.textContent = "Upload thành công. Game sẽ xuất hiện trong catalog nếu đã bật."; formElement.reset(); selectedFiles = []; $("#file-list").textContent = "Chưa chọn thư mục."; $("#min-players").value = "1"; $("#max-players").value = "1"; await loadGames(); }
+    try { await api("/api/admin/games", { method: "POST", body: data }); status.textContent = "Upload thành công. Game sẽ xuất hiện trong catalog nếu đã bật."; formElement.reset(); selectedFiles = []; selectedPaths = []; $("#file-list").textContent = "Chưa chọn thư mục hoặc file ZIP."; $("#min-players").value = "1"; $("#max-players").value = "1"; await loadGames(); }
     catch (error) { status.textContent = error.message; }
     finally { button.disabled = false; }
   });
