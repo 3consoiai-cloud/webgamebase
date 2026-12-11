@@ -3833,6 +3833,11 @@
           return;
         }
 
+        if (msg.type === "game_restart") {
+          postToGame({ action: "restart", from: msg.from });
+          return;
+        }
+
         if (msg.type === "game_post") {
           // Phone controller (Master) paused / resumed the game -> mirror TV Pause overlay state
           if (msg.payload && (msg.payload.action === "pause" || msg.payload.action === "resume")) {
@@ -3949,6 +3954,8 @@
           to: data.to,
           data: data.data,
         }));
+      } else if (data.action === "restart") {
+        ws.send(JSON.stringify({ type: "game_restart" }));
       } else if (data.action === "set") {
         if (data.key === "ga" || data.key === "download_progress" || data.key === "load_stats" || data.key === "orientation") {
           return;

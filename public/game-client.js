@@ -68,6 +68,10 @@
       return this._post({ action: "message", data });
     }
 
+    restart() {
+      return this._post({ action: "restart" });
+    }
+
     set(key, value) {
       return this._post({ action: "set", key, value });
     }

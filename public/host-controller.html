@@ -4151,6 +4151,11 @@
           return;
         }
 
+        if (msg.type === "game_restart") {
+          postToGame({ action: "restart", from: msg.from });
+          return;
+        }
+
         if (msg.type === "game_post") {
           if (msg.payload && (msg.payload.action === "pause" || msg.payload.action === "resume")) {
             // TV (Pause button / Esc) or another phone paused/resumed -> show/hide phone Pause overlay
@@ -4258,6 +4263,8 @@
           to: data.to,
           data: data.data,
         }));
+      } else if (data.action === "restart") {
+        ws.send(JSON.stringify({ type: "game_restart" }));
       } else if (data.action === "set") {
         if (data.key === "vibrate") {
           triggerVibrate(data.value);

@@ -2006,6 +2006,14 @@ export class GameRoomDO extends DurableObject {
         break;
       }
 
+      case "game_restart": {
+        const room = await this._loadRoom();
+        const deviceId = att.deviceId;
+        if (!room || deviceId === null || deviceId === 0) return;
+        this._broadcast({ type: "game_restart", from: deviceId });
+        break;
+      }
+
       case "game_set": {
         const room = await this._loadRoom();
         const deviceId = att.deviceId;
