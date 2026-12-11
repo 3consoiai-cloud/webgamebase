@@ -3880,7 +3880,31 @@
       notifyParent("controller_disconnected", { reason: i18n.t(reasonKey) });
     }
 
+    // Browser Back/forward, tab close, and navigation do not click the Leave button.
+    // Explicitly close the room socket so the Worker receives the controller departure.
+    let pageExitHandled = false;
+    function closeRoomOnPageExit() {
+      if (pageExitHandled) return;
+      pageExitHandled = true;
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        try { ws.close(1000, "Page left"); } catch {}
+      }
+    }
+    window.addEventListener("pagehide", closeRoomOnPageExit, { capture: true });
+    window.addEventListener("beforeunload", closeRoomOnPageExit, { capture: true });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted && roomCode && (!ws || ws.readyState !== WebSocket.OPEN)) {
+        pageExitHandled = false;
+        disconnectRoom("ctrl.disconnected");
+      }
+    });
+
     function connectToRoom(code, nickname) {
+      pageExitHandled = false;
       errorState = null;
       const rawCode = String(code || "").replace(/\D+/g, "");
       if (!/^\d{6}$/.test(rawCode)) {
