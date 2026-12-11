@@ -3114,6 +3114,7 @@
 
     let ws = null;
     let heartbeatTimer = null;
+    let lastPongAt = 0;
     let reloadFallbackTimer = null;
     let deviceId = null;
     let activeNickname = "";
@@ -3924,6 +3925,7 @@
       renderStatusAndErrors();
 
       ws.addEventListener("open", () => {
+        lastPongAt = Date.now();
         ws.send(JSON.stringify({ type: "ping_sync", t0: Date.now() }));
         ws.send(JSON.stringify({
           type: "join_room",
@@ -3937,13 +3939,20 @@
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(() => {
           if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send("ping");
+            if (Date.now() - lastPongAt > 5000) {
+              try { ws.close(4000, "Heartbeat timeout"); } catch {}
+              return;
+            }
+            ws.send(JSON.stringify({ type: "heartbeat" }));
           }
-        }, 30000);
+        }, 1000);
       });
 
       ws.addEventListener("message", (evt) => {
-        if (evt.data === "pong") return;
+        if (evt.data === "pong") {
+          lastPongAt = Date.now();
+          return;
+        }
         let msg;
         try {
           msg = JSON.parse(evt.data);
@@ -4162,6 +4171,11 @@
             device_id: msg.device_id,
             device_data: normalized,
           });
+          return;
+        }
+
+        if (msg.type === "connection_lost") {
+          postToGame({ action: "connection_lost", ...msg });
           return;
         }
 

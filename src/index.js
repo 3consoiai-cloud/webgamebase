@@ -1559,8 +1559,10 @@ export class GameRoomDO extends DurableObject {
       rawCode,
       clientIp,
       socketId,
+      lastHeartbeatAt: Date.now(),
       disconnected: false,
     });
+    await this.ctx.storage.setAlarm(Date.now() + 1000);
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -1592,7 +1594,18 @@ export class GameRoomDO extends DurableObject {
     const att = ws.deserializeAttachment();
     if (!att || att.disconnected) return;
 
+    if (message === "ping") {
+      ws.serializeAttachment({ ...att, lastHeartbeatAt: Date.now() });
+      try { ws.send("pong"); } catch {}
+      return;
+    }
+
     switch (msg.type) {
+      case "heartbeat": {
+        ws.serializeAttachment({ ...att, lastHeartbeatAt: Date.now() });
+        try { ws.send("pong"); } catch {}
+        break;
+      }
       case "ping_sync": {
         this._sendJson(ws, {
           type: "pong_sync",
@@ -2908,6 +2921,25 @@ export class GameRoomDO extends DurableObject {
     await this._handleDisconnect(ws, 1006, "WebSocket error");
   }
 
+  async alarm() {
+    const now = Date.now();
+    const sockets = [...this.ctx.getWebSockets()];
+    for (const ws of sockets) {
+      const att = ws.deserializeAttachment();
+      if (!att || att.disconnected) continue;
+      if (now - Number(att.lastHeartbeatAt || 0) > 5000) {
+        await this._handleDisconnect(ws, 4000, "Heartbeat timeout");
+      }
+    }
+
+    if (this.ctx.getWebSockets().some((ws) => {
+      const att = ws.deserializeAttachment();
+      return att && !att.disconnected;
+    })) {
+      await this.ctx.storage.setAlarm(Date.now() + 1000);
+    }
+  }
+
   async _handleDisconnect(ws, code, reason) {
     const att = ws.deserializeAttachment();
     if (!att || att.disconnected) return;
@@ -2923,6 +2955,17 @@ export class GameRoomDO extends DurableObject {
 
     if (att.deviceId === null || att.deviceId === undefined) return;
     if (this._hasActiveDevice(att.deviceId, ws)) return;
+
+    this._broadcast(
+      {
+        type: "connection_lost",
+        device_id: att.deviceId,
+        role: att.role,
+        reason: String(reason || "disconnected"),
+      },
+      att.deviceId,
+      ws
+    );
 
     const room = await this._loadRoom();
     if (!room) return;
