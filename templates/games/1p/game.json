@@ -1,0 +1,19 @@
+{
+  "id": "starter-1p",
+  "name": "Starter 1P",
+  "name_i18n": {
+    "en": "Starter 1P",
+    "vi": "Template game 1 người"
+  },
+  "description": "Starter template for a single-player browser game.",
+  "description_i18n": {
+    "en": "Starter template for a single-player browser game.",
+    "vi": "Template khởi đầu cho game một người trên trình duyệt."
+  },
+  "author": "GameHub Team",
+  "minPlayers": 1,
+  "maxPlayers": 1,
+  "orientation": "portrait",
+  "accent": "#22d3ee",
+  "tags": ["template", "single-player"]
+}

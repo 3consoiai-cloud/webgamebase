@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Starter 2P Screen</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#050912;color:#fff}
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:radial-gradient(circle at 50% 20%,#17384b,#050912 70%)}
+    body{display:grid;place-items:center}.wrap{width:min(94vw,1100px);text-align:center;padding:24px}
+    h1{color:#67e8f9;font-size:clamp(32px,6vw,72px);margin:0}.status{min-height:28px;color:#b8c9dc}
+    .score{font-size:64px;font-weight:900;margin:10px}.board{height:44vh;min-height:260px;border:2px solid #67e8f966;border-radius:24px;position:relative;background:#0b2030;overflow:hidden}
+    .divider{position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed #ffffff55}.paddle{position:absolute;top:50%;width:18px;height:100px;border-radius:99px;transform:translateY(-50%);background:#67e8f9}.p1{left:4%}.p2{right:4%;background:#fb7185}
+    .ball{position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:50%;transform:translate(-50%,-50%);background:#fff}
+    button{border:0;border-radius:10px;padding:12px 20px;background:#67e8f9;color:#06121c;font-weight:900;cursor:pointer}.hidden{display:none}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <p>STARTER 2P // SCREEN</p>
+    <h1>THAY TÊN GAME</h1>
+    <div class="score"><span id="scoreA">0</span> : <span id="scoreB">0</span></div>
+    <div class="status" id="status">Đang chờ 2 controller</div>
+    <section class="board"><div class="divider"></div><div class="paddle p1" id="paddleA"></div><div class="paddle p2" id="paddleB"></div><div class="ball"></div></section>
+    <button id="restart" class="hidden">Chơi lại</button>
+  </main>
+  <script src="/game-client.js"></script>
+  <script>
+    (() => {
+      const client = new GameClient({ role: "screen" });
+      const status = document.querySelector("#status");
+      const restart = document.querySelector("#restart");
+      const scoreA = document.querySelector("#scoreA");
+      const scoreB = document.querySelector("#scoreB");
+      const paddles = [document.querySelector("#paddleA"), document.querySelector("#paddleB")];
+      const state = { players: [], score: [0, 0], phase: "waiting", countdown: 0 };
+      let timer = null;
+
+      function render() {
+        scoreA.textContent = state.score[0];
+        scoreB.textContent = state.score[1];
+        paddles.forEach((paddle, i) => { paddle.style.top = `${(state.players[i]?.y ?? .5) * 100}%`; });
+      }
+
+      function showStatus() {
+        if (state.players.length < 2) status.textContent = `Đã kết nối ${state.players.length}/2 controller`;
+        else if (state.phase === "countdown") status.textContent = `Bắt đầu sau ${state.countdown}`;
+        else if (state.phase === "playing") status.textContent = "Đang thi đấu";
+        else if (state.phase === "finished") status.textContent = "Ván đã kết thúc";
+        else status.textContent = "Đang chờ bắt đầu";
+        restart.classList.toggle("hidden", state.phase !== "finished");
+      }
+
+      function start() {
+        if (state.players.length < 2) return;
+        clearInterval(timer); state.score = [0, 0]; state.phase = "countdown"; state.countdown = 3; render(); showStatus();
+        timer = setInterval(() => {
+          state.countdown -= 1;
+          if (state.countdown <= 0) { clearInterval(timer); state.phase = "playing"; }
+          showStatus();
+        }, 1000);
+      }
+
+      client.on("ready", (message) => {
+        state.players = (message.devices || []).map((device, id) => device ? { id, y: .5 } : null).filter(Boolean).slice(0, 2);
+        if (state.players.length === 2) start();
+        showStatus(); render();
+      });
+
+      client.on("update", (message) => {
+        const id = Number(message.device_id);
+        if (message.device_data == null) state.players = state.players.filter((player) => player.id !== id);
+        else if (!state.players.some((player) => player.id === id) && state.players.length < 2) state.players.push({ id, y: .5 });
+        if (state.players.length < 2) { clearInterval(timer); state.phase = "waiting"; }
+        else if (state.phase === "waiting") start();
+        showStatus(); render();
+      });
+
+      client.on("message", ({ from, data }) => {
+        if (data?.type !== "input") return;
+        const player = state.players.find((item) => item.id === Number(from));
+        if (player) player.y = Math.max(.08, Math.min(.92, Number(data.y) || .5));
+        render();
+      });
+
+      client.on("connection_lost", ({ device_id }) => {
+        state.players = state.players.filter((player) => player.id !== Number(device_id));
+        clearInterval(timer); state.phase = "waiting"; showStatus(); render();
+      });
+
+      restart.addEventListener("click", start);
+      client.ready({ location: "screen" });
+      showStatus(); render();
+    })();
+  </script>
+</body>
+</html>

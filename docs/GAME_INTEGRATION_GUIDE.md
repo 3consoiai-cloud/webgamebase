@@ -1,6 +1,6 @@
 # Quy trình làm và gắn game vào GameHub
 
-Tài liệu này dành cho thành viên làm game mới. Mục tiêu là game chạy được trên website mà không cần AirConsole hoặc API realtime bên ngoài.
+Tài liệu này dành cho thành viên làm game mới. Mục tiêu là game chạy được trên website mà không cần AirConsole hoặc API realtime bên ngoài. Template có sẵn trong `templates/games/1p` và `templates/games/2p`; hãy copy template tương ứng sang `Games/<game-id>` trước khi bắt đầu.
 
 ## Có cần cài toàn bộ webgamebase không?
 

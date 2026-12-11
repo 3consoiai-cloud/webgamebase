@@ -1,0 +1,19 @@
+{
+  "id": "starter-2p",
+  "name": "Starter 2P",
+  "name_i18n": {
+    "en": "Starter 2P",
+    "vi": "Template game 2 người"
+  },
+  "description": "Starter template for a screen and two phone controllers.",
+  "description_i18n": {
+    "en": "Starter template for a screen and two phone controllers.",
+    "vi": "Template khởi đầu cho màn hình và hai điện thoại điều khiển."
+  },
+  "author": "GameHub Team",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "orientation": "landscape",
+  "accent": "#22d3ee",
+  "tags": ["template", "multiplayer"]
+}
