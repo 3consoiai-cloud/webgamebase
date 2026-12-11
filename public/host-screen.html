@@ -3273,6 +3273,13 @@
       }
       prevConnectedCount = count;
 
+      // Never leave a game running on the screen after the last controller leaves.
+      // The Worker normally sends load_game(null), but this local guard also handles
+      // a disconnect event that arrives before that room-state broadcast.
+      if (count === 0 && currentGame) {
+        mountGame(null, "", "room_empty");
+      }
+
       renderGamesUI();
 
       notifyParent("screen_players", {
