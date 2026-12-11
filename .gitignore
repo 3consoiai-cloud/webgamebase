@@ -367,3 +367,6 @@ node_modules/
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# Local game sources are linked here only for dev:local; production games use Admin/R2.
+public/games/*

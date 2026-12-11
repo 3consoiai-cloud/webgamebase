@@ -5,7 +5,10 @@
   "description": "Self-hosted Cloudflare Workers + SQLite Durable Objects platform for HTML5/Unity WebGL browser games",
   "type": "module",
   "scripts": {
+    "link:games": "node scripts/link-local-games.mjs",
+    "unlink:games": "node scripts/link-local-games.mjs --clean",
     "build:games": "node scripts/build-games-manifest.mjs",
+    "dev:local": "npm run link:games && node scripts/build-games-manifest.mjs --include-local && wrangler dev",
     "predev": "npm run build:games",
     "dev": "wrangler dev",
     "predeploy": "npm run build:games",

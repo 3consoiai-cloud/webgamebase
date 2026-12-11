@@ -14,6 +14,7 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
 const GAMES_DIR = path.join(ROOT_DIR, "public", "games");
 const OUTPUT_FILE = path.join(ROOT_DIR, "public", "api", "games.json");
+const includeLocalLinks = process.argv.includes("--include-local");
 
 function resolveGameAssetUrl(dir, id, explicitPath, fallbacks) {
   const candidates = [];
@@ -40,9 +41,10 @@ function buildGamesManifest() {
   if (fs.existsSync(GAMES_DIR)) {
     const entries = fs.readdirSync(GAMES_DIR, { withFileTypes: true });
     for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
       const id = entry.name;
       const dir = path.join(GAMES_DIR, id);
+      const isDirectory = entry.isDirectory() || (includeLocalLinks && entry.isSymbolicLink() && fs.statSync(dir).isDirectory());
+      if (!isDirectory) continue;
       const screenHtml = path.join(dir, "screen.html");
       const ctrlHtml = path.join(dir, "controller.html");
       if (!fs.existsSync(screenHtml) || !fs.existsSync(ctrlHtml)) continue;
