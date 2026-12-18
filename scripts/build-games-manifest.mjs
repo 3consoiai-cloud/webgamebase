@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Scans public/games/<id>/ for folders containing screen.html + controller.html
- * (+ optional game.json with name_i18n/description_i18n & translation.json)
+ * and/or player.html (+ optional game.json with name_i18n/description_i18n & translation.json)
  * and writes public/api/games.json for Workers Static Assets.
  */
 
@@ -35,6 +35,42 @@ function resolveGameAssetUrl(dir, id, explicitPath, fallbacks) {
   return null;
 }
 
+function resolvePlayCapabilities(meta, files = null) {
+  const hasRoomBundle = files
+    ? Boolean(files.hasRoomBundle)
+    : Boolean(meta?.screenUrl && meta?.controllerUrl);
+  const hasPlayerHtml = files
+    ? Boolean(files.hasPlayerHtml)
+    : Boolean(meta?.playerUrl);
+  const hasScreenHtml = files
+    ? Boolean(files.hasScreenHtml)
+    : Boolean(meta?.screenUrl);
+
+  let allowControllerPlay =
+    typeof meta?.allowControllerPlay === "boolean"
+      ? (meta.allowControllerPlay && hasRoomBundle)
+      : hasRoomBundle;
+  let allowDirectPlay =
+    typeof meta?.allowDirectPlay === "boolean"
+      ? (meta.allowDirectPlay && (hasPlayerHtml || hasScreenHtml))
+      : hasPlayerHtml;
+
+  if (!allowDirectPlay && !allowControllerPlay) {
+    if (meta?.allowControllerPlay === false && meta?.allowDirectPlay === undefined && (hasPlayerHtml || hasScreenHtml)) {
+      allowDirectPlay = true;
+      allowControllerPlay = false;
+    } else if (hasRoomBundle) {
+      allowControllerPlay = true;
+      allowDirectPlay = hasPlayerHtml;
+    } else {
+      allowDirectPlay = true;
+      allowControllerPlay = false;
+    }
+  }
+
+  return { allowDirectPlay, allowControllerPlay };
+}
+
 function buildGamesManifest() {
   const games = [];
 
@@ -45,9 +81,11 @@ function buildGamesManifest() {
       const dir = path.join(GAMES_DIR, id);
       const isDirectory = entry.isDirectory() || (includeLocalLinks && entry.isSymbolicLink() && fs.statSync(dir).isDirectory());
       if (!isDirectory) continue;
-      const screenHtml = path.join(dir, "screen.html");
-      const ctrlHtml = path.join(dir, "controller.html");
-      if (!fs.existsSync(screenHtml) || !fs.existsSync(ctrlHtml)) continue;
+      const hasScreenHtml = fs.existsSync(path.join(dir, "screen.html"));
+      const hasControllerHtml = fs.existsSync(path.join(dir, "controller.html"));
+      const hasRoomBundle = hasScreenHtml && hasControllerHtml;
+      const hasPlayerHtml = fs.existsSync(path.join(dir, "player.html"));
+      if (!hasRoomBundle && !hasPlayerHtml) continue;
 
       let meta = {};
       const metaPath = path.join(dir, "game.json");
@@ -86,6 +124,21 @@ function buildGamesManifest() {
         "background.svg",
       ]);
 
+      const { allowDirectPlay, allowControllerPlay } = resolvePlayCapabilities(meta, {
+        hasRoomBundle,
+        hasPlayerHtml,
+        hasScreenHtml,
+      });
+      const encodedId = encodeURIComponent(id);
+      const screenUrl = allowControllerPlay ? `/games/${encodedId}/screen.html` : null;
+      const controllerUrl = allowControllerPlay ? `/games/${encodedId}/controller.html` : null;
+      const playerUrl = allowDirectPlay
+        ? (hasPlayerHtml
+            ? `/games/${encodedId}/player.html`
+            : (hasScreenHtml ? `/games/${encodedId}/screen.html` : null))
+        : null;
+      const requiresRoom = allowControllerPlay && !allowDirectPlay;
+
       games.push({
         id,
         name: defaultName,
@@ -94,15 +147,19 @@ function buildGamesManifest() {
         description_i18n,
         author: meta.author || "Self-Hosted Developer",
         minPlayers: Number(meta.minPlayers) || 1,
-        maxPlayers: Number(meta.maxPlayers) || 8,
+        maxPlayers: Number(meta.maxPlayers) || (allowControllerPlay ? 8 : 1),
         orientation: meta.orientation || "landscape",
         accent: meta.accent || "#22d3ee",
         iconUrl,
         backgroundUrl,
         tags: Array.isArray(meta.tags) ? meta.tags : ["Cloudflare"],
         hasTranslation,
-        screenUrl: `/games/${encodeURIComponent(id)}/screen.html`,
-        controllerUrl: `/games/${encodeURIComponent(id)}/controller.html`,
+        allowDirectPlay,
+        allowControllerPlay,
+        requiresRoom,
+        playerUrl,
+        screenUrl,
+        controllerUrl,
       });
     }
   }

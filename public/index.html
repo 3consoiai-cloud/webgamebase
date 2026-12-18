@@ -611,13 +611,280 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 7px 16px;
+      padding: 8px 16px;
       border-radius: 999px;
       background: rgba(0, 132, 255, 0.1);
       border: 1px solid rgba(0, 132, 255, 0.32);
-      color: #7cc0ff;
+      color: #93c5fd;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.4;
+      max-width: 100%;
+    }
+
+    .room-only-banner svg {
+      flex-shrink: 0;
+    }
+
+    .catalog-mode-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .device-mode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      border: 1px solid #2b2b32;
+      background: #17171b;
+      color: #e4e4e7;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .device-mode-pill.is-mobile {
+      background: rgba(53, 194, 85, 0.14);
+      border-color: rgba(53, 194, 85, 0.45);
+      color: #86efac;
+    }
+
+    .device-mode-pill.is-desktop {
+      background: rgba(0, 132, 255, 0.14);
+      border-color: rgba(0, 132, 255, 0.42);
+      color: #93c5fd;
+    }
+
+    .device-mode-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+      flex-shrink: 0;
+    }
+
+    .mode-jump-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 999px;
+      background: #0c0c0f;
+      border: 1px solid #26262c;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100%;
+    }
+
+    .mode-jump-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 15px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #d4d4d8;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+
+    .mode-jump-pill:hover {
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .mode-jump-pill.jump-direct {
+      background: rgba(53, 194, 85, 0.14);
+      border-color: rgba(53, 194, 85, 0.34);
+      color: #bbf7d0;
+    }
+
+    .mode-jump-pill.jump-direct:hover {
+      background: rgba(53, 194, 85, 0.24);
+      border-color: rgba(53, 194, 85, 0.6);
+    }
+
+    .mode-jump-pill.jump-controller {
+      background: rgba(0, 132, 255, 0.14);
+      border-color: rgba(0, 132, 255, 0.34);
+      color: #bfdbfe;
+    }
+
+    .mode-jump-pill.jump-controller:hover {
+      background: rgba(0, 132, 255, 0.24);
+      border-color: rgba(0, 132, 255, 0.6);
+    }
+
+    .jump-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.35);
+      font-size: 11.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    /* Split Catalog Sections: Direct Play & Controller Play */
+    .catalog-sections-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+      margin-top: 24px;
+    }
+
+    .mode-section {
+      scroll-margin-top: 84px;
+      background: rgba(24, 24, 28, 0.56);
+      border: 1px solid #24242a;
+      border-radius: 20px;
+      padding: clamp(16px, 2.4vw, 26px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .mode-section.mode-direct {
+      border-color: rgba(53, 194, 85, 0.26);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+    }
+
+    .mode-section.mode-direct.is-desktop-locked {
+      border-color: rgba(245, 158, 11, 0.28);
+    }
+
+    .mode-section.mode-controller {
+      border-color: rgba(0, 132, 255, 0.28);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+    }
+
+    .mode-section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .mode-section-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      flex: 1 1 260px;
+    }
+
+    .mode-section-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .mode-section-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+
+    .mode-section.mode-direct .mode-section-icon {
+      background: rgba(53, 194, 85, 0.16);
+      border: 1px solid rgba(53, 194, 85, 0.4);
+    }
+
+    .mode-section.mode-direct.is-desktop-locked .mode-section-icon {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+    }
+
+    .mode-section.mode-controller .mode-section-icon {
+      background: rgba(0, 132, 255, 0.16);
+      border: 1px solid rgba(0, 132, 255, 0.42);
+    }
+
+    .mode-section-title {
+      margin: 0;
+      font-size: clamp(19px, 2vw, 24px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .mode-section-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      background: #23232a;
+      border: 1px solid #353540;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mode-section-sub {
+      margin: 0;
+      font-size: 14px;
+      color: #b4b4be;
+      line-height: 1.5;
+    }
+
+    .mode-section-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
+      align-self: center;
+    }
+
+    .mode-section-badge.badge-ready {
+      background: rgba(53, 194, 85, 0.16);
+      border: 1px solid rgba(53, 194, 85, 0.42);
+      color: #86efac;
+    }
+
+    .mode-section-badge.badge-mobile-only {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+
+    .mode-section-badge.badge-controller {
+      background: rgba(0, 132, 255, 0.16);
+      border: 1px solid rgba(0, 132, 255, 0.42);
+      color: #93c5fd;
     }
 
     /* Category Filters & Live Search Toolbar */
@@ -791,16 +1058,16 @@
 
     .games-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
       gap: 16px;
-      padding: 4px 0 12px;
+      padding: 4px 0 8px;
     }
 
     .game-card {
       position: relative;
       width: 100%;
       min-width: 0;
-      min-height: 188px;
+      min-height: 196px;
       background:
         radial-gradient(circle at 82% 18%, color-mix(in srgb, var(--card-accent, #35c255) 30%, transparent), transparent 64%),
         linear-gradient(150deg, #1b1d24 0%, #14151a 100%);
@@ -814,13 +1081,44 @@
       justify-content: flex-end;
       gap: 7px;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
       transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.2s ease;
+    }
+
+    .game-card:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
     }
 
     .game-card:hover {
       transform: translateY(-3px);
       border-color: var(--green);
       box-shadow: 0 16px 34px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(53, 194, 85, 0.35);
+    }
+
+    .game-card.card-controller-play:hover,
+    .game-card.card-controller-mobile:hover {
+      border-color: var(--blue-bright);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(0, 153, 255, 0.35);
+    }
+
+    .game-card.card-mobile-only {
+      border-color: rgba(245, 158, 11, 0.32);
+    }
+
+    .game-card.card-mobile-only .game-cover {
+      opacity: 0.72;
+      filter: saturate(0.75) brightness(0.86);
+    }
+
+    .game-card.card-mobile-only:hover {
+      border-color: rgba(251, 191, 36, 0.75);
+      box-shadow: 0 16px 34px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+
+    .game-card.card-mobile-only:hover .game-cover {
+      opacity: 0.86;
+      filter: saturate(0.9) brightness(0.95);
     }
 
     .game-cover-fallback {
@@ -879,16 +1177,24 @@
       pointer-events: none;
     }
 
+    .game-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      margin-bottom: 10px;
+      pointer-events: none;
+    }
+
     .game-badges-top {
-      position: absolute;
-      top: 10px;
-      left: 10px;
-      right: 76px;
       display: flex;
       align-items: center;
       gap: 4px;
       flex-wrap: wrap;
-      pointer-events: none;
+      flex: 1 1 auto;
+      min-width: 0;
     }
 
     .game-mini-tag {
@@ -902,6 +1208,9 @@
       font-weight: 800;
       letter-spacing: 0.02em;
       white-space: nowrap;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .game-mini-tag.tag-fps {
@@ -914,6 +1223,30 @@
       background: rgba(168, 85, 247, 0.28);
       border-color: rgba(192, 132, 252, 0.55);
       color: #f3e8ff;
+    }
+
+    .game-mini-tag.tag-ext {
+      background: rgba(14, 165, 233, 0.24);
+      border-color: rgba(56, 189, 248, 0.52);
+      color: #e0f2fe;
+    }
+
+    .game-mini-tag.tag-direct {
+      background: rgba(53, 194, 85, 0.24);
+      border-color: rgba(74, 222, 128, 0.52);
+      color: #dcfce7;
+    }
+
+    .game-mini-tag.tag-mobile-lock {
+      background: rgba(245, 158, 11, 0.24);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fef3c7;
+    }
+
+    .game-mini-tag.tag-controller {
+      background: rgba(0, 132, 255, 0.24);
+      border-color: rgba(96, 165, 250, 0.55);
+      color: #dbeafe;
     }
 
     .catalog-empty {
@@ -931,9 +1264,6 @@
     }
 
     .game-players-top {
-      position: absolute;
-      top: 10px;
-      right: 10px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -945,6 +1275,8 @@
       color: #ffffff;
       font-size: 11.5px;
       font-weight: 700;
+      flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .game-head {
@@ -1032,8 +1364,317 @@
       color: #cbd5e1;
     }
 
-    .game-launch-btn { border:1px solid rgba(53,194,85,.55); border-radius:8px; background:rgba(53,194,85,.16); color:#b8f7ca; padding:5px 10px; font:inherit; font-size:11px; font-weight:800; white-space:nowrap; cursor:pointer; }
-    .game-launch-btn:hover { background:rgba(53,194,85,.3); }
+    .game-launch-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border: 1px solid rgba(53, 194, 85, 0.55);
+      border-radius: 8px;
+      background: rgba(53, 194, 85, 0.16);
+      color: #b8f7ca;
+      padding: 6px 11px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      text-decoration: none;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+    .game-launch-btn:hover { background: rgba(53, 194, 85, 0.3); }
+
+    .game-launch-btn.btn-direct-play {
+      background: var(--green);
+      border-color: transparent;
+      color: #07140a;
+      box-shadow: 0 4px 14px rgba(53, 194, 85, 0.28);
+    }
+    .game-launch-btn.btn-direct-play:hover {
+      background: var(--green-hover);
+      color: #051007;
+    }
+
+    .game-launch-btn.btn-mobile-only {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+    .game-launch-btn.btn-mobile-only:hover {
+      background: rgba(245, 158, 11, 0.28);
+      color: #fffbeb;
+    }
+
+    .game-launch-btn.btn-controller-screen,
+    .game-launch-btn.btn-controller-join {
+      background: rgba(0, 132, 255, 0.2);
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #dbeafe;
+    }
+    .game-launch-btn.btn-controller-screen:hover,
+    .game-launch-btn.btn-controller-join:hover {
+      background: rgba(0, 132, 255, 0.35);
+      color: #ffffff;
+    }
+
+    .game-room-badge.badge-mobile-only {
+      color: #fcd34d;
+    }
+
+    .game-room-badge.badge-direct-ready {
+      color: #86efac;
+    }
+
+    .game-room-badge.badge-controller {
+      color: #93c5fd;
+    }
+
+    /* Direct Play Fullscreen Overlay (Mobile only) */
+    .direct-play-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: #09090b;
+      display: none;
+      flex-direction: column;
+    }
+
+    .direct-play-overlay.visible {
+      display: flex;
+    }
+
+    .direct-play-bar {
+      min-height: calc(44px + env(safe-area-inset-top, 0px));
+      padding: env(safe-area-inset-top, 0px) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+      background: #141418;
+      border-bottom: 1px solid #27272e;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .direct-play-bar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .direct-play-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid #32323c;
+      background: #22222a;
+      color: #f4f4f5;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      text-decoration: none;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .direct-play-btn:hover {
+      background: #2f2f39;
+      border-color: #464655;
+      color: #ffffff;
+    }
+
+    .direct-play-title {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #direct-play-frame {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      border: 0;
+      display: block;
+      background: #000000;
+    }
+
+    /* Hub Modals (Mobile-Only Direct Play Gate & Mobile Controller Join Gate) */
+    .hub-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(6, 7, 10, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    .hub-modal-backdrop.visible {
+      display: flex;
+    }
+
+    .hub-modal-card {
+      width: min(460px, 100%);
+      background: #18181c;
+      border: 1px solid #2e2e36;
+      border-radius: 20px;
+      padding: 22px 24px 24px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.68);
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      position: relative;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+    }
+
+    .hub-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .hub-modal-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid #32323c;
+      background: #23232a;
+      color: #e4e4e7;
+      font-size: 15px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .hub-modal-close:hover {
+      background: #33333d;
+      color: #ffffff;
+    }
+
+    .hub-modal-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      line-height: 1.25;
+    }
+
+    .hub-modal-desc {
+      margin: 0;
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.55;
+    }
+
+    .hub-modal-qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 16px;
+      background: #111115;
+      border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .modal-qr-frame {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 14px;
+      line-height: 0;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .modal-qr-frame svg {
+      width: 172px;
+      height: 172px;
+      display: block;
+    }
+
+    .hub-modal-scan-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fde68a;
+      text-align: center;
+    }
+
+    .hub-modal-url-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: #18181d;
+      border: 1px solid #2b2b34;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #e4e4e7;
+    }
+
+    .hub-modal-url-text {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hub-modal-active-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: rgba(53, 194, 85, 0.1);
+      border: 1px solid rgba(53, 194, 85, 0.38);
+    }
+
+    .hub-modal-active-box.visible {
+      display: flex;
+    }
+
+    .hub-modal-active-text {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: #bbf7d0;
+      line-height: 1.4;
+    }
+
+    .hub-modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hub-modal-actions .btn {
+      width: 100%;
+      text-align: center;
+    }
 
     .game-room-badge {
       display: inline-flex;
@@ -1122,12 +1763,28 @@
         flex: 1 1 100%;
         min-width: 0;
       }
+      .room-only-banner {
+        border-radius: 14px;
+        text-align: left;
+      }
+      .mode-section {
+        padding: 14px;
+        border-radius: 16px;
+      }
+      .mode-section-badge {
+        align-self: flex-start;
+      }
       .games-grid {
-        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
         gap: 12px;
       }
       .game-card {
-        min-height: 166px;
+        min-height: 184px;
+        padding: 12px 13px 11px;
+      }
+      .game-footer {
+        flex-wrap: wrap;
+        gap: 8px;
       }
       .launcher-qr-card {
         width: 100%;
@@ -1143,6 +1800,23 @@
       }
       .status-pill {
         display: none;
+      }
+      .hub-modal-card {
+        padding: 18px;
+      }
+      .hub-modal-url-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .direct-play-btn {
+        padding: 0 9px;
+        font-size: 11.5px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .games-grid {
+        grid-template-columns: 1fr;
       }
     }
   </style>
@@ -1395,19 +2069,32 @@
     <section id="games">
       <div class="section-header-center">
         <h3 id="catalog-headline">Games for every group and mood</h3>
-        <p id="catalog-sub">Chơi game 1 người trực tiếp bằng bàn phím hoặc chuột; game nhiều người sẽ chơi qua room.</p>
+        <p id="catalog-sub">Choose Direct Play on your smartphone to play instantly without a room, or Controller Play to host on PC/TV and connect phones as gamepads.</p>
       </div>
 
       <div class="catalog-meta-bar">
         <p class="catalog-count" id="games-heading">Installed Games Catalog (0)</p>
-        <div class="platform-bar" aria-hidden="true">
-          <span class="platform-pill active">PC</span>
-          <span class="platform-pill">TV &amp; Browser</span>
-          <span class="platform-pill">iOS &amp; Android Controllers</span>
+        <div class="catalog-mode-controls">
+          <span class="device-mode-pill is-desktop" id="device-mode-pill">
+            <span class="device-mode-dot" aria-hidden="true"></span>
+            <span id="device-mode-text">PC / TV Mode • Screen Host Ready</span>
+          </span>
+          <div class="mode-jump-bar" role="navigation" aria-label="Game play modes">
+            <a class="mode-jump-pill jump-direct" id="jump-direct-play" href="#section-direct-play">
+              <span aria-hidden="true">📱</span>
+              <span data-i18n="launcher.direct_section_title">Direct Play</span>
+              <span class="jump-count" id="jump-direct-count">0</span>
+            </a>
+            <a class="mode-jump-pill jump-controller" id="jump-controller-play" href="#section-controller-play">
+              <span aria-hidden="true">🎮</span>
+              <span data-i18n="launcher.controller_section_title">Controller Play</span>
+              <span class="jump-count" id="jump-controller-count">0</span>
+            </a>
+          </div>
         </div>
         <span class="room-only-banner">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <span>Game đơn chơi trực tiếp · Game nhiều người cần tạo room</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span id="catalog-mode-note" data-i18n="launcher.catalog_mode_note">Direct Play runs on mobile without a room · Controller Play uses PC/TV as screen + phones as controllers</span>
         </span>
       </div>
 
@@ -1427,7 +2114,39 @@
         </div>
       </div>
 
-      <div class="games-grid" id="games-grid"></div>
+      <div class="catalog-sections-stack">
+        <!-- Section 1: Direct Play (Chơi trực tiếp — mobile-only without room) -->
+        <div class="mode-section mode-direct" id="section-direct-play">
+          <div class="mode-section-head">
+            <div class="mode-section-title-group">
+              <div class="mode-section-title-row">
+                <span class="mode-section-icon" aria-hidden="true">📱</span>
+                <h4 class="mode-section-title" data-i18n="launcher.direct_section_title">Direct Play</h4>
+                <span class="mode-section-count" id="direct-games-count">0</span>
+              </div>
+              <p class="mode-section-sub" id="direct-section-sub"></p>
+            </div>
+            <span class="mode-section-badge badge-mobile-only" id="direct-section-badge"></span>
+          </div>
+          <div class="games-grid" id="direct-games-grid"></div>
+        </div>
+
+        <!-- Section 2: Controller Play (Chơi tay cầm — PC/TV screen + phone controller) -->
+        <div class="mode-section mode-controller" id="section-controller-play">
+          <div class="mode-section-head">
+            <div class="mode-section-title-group">
+              <div class="mode-section-title-row">
+                <span class="mode-section-icon" aria-hidden="true">🎮</span>
+                <h4 class="mode-section-title" data-i18n="launcher.controller_section_title">Controller Play</h4>
+                <span class="mode-section-count" id="controller-games-count">0</span>
+              </div>
+              <p class="mode-section-sub" id="controller-section-sub"></p>
+            </div>
+            <span class="mode-section-badge badge-controller" id="controller-section-badge"></span>
+          </div>
+          <div class="games-grid" id="controller-games-grid"></div>
+        </div>
+      </div>
 
       <div class="catalog-dev-hint">
         <span data-i18n="launcher.games_hint_prefix">Drop games into</span>
@@ -1452,18 +2171,129 @@
     </div>
   </footer>
 
+  <!-- Direct Play Fullscreen Overlay (Mobile Only) -->
+  <div class="direct-play-overlay" id="direct-play-overlay" role="dialog" aria-modal="true" aria-labelledby="direct-play-title">
+    <div class="direct-play-bar">
+      <button class="direct-play-btn" id="btn-direct-back" type="button">
+        <span aria-hidden="true">←</span>
+        <span id="direct-back-label" data-i18n="launcher.direct_overlay_back">Back</span>
+      </button>
+      <div class="direct-play-title" id="direct-play-title"></div>
+      <div class="direct-play-bar-actions">
+        <button class="direct-play-btn" id="btn-direct-fullscreen" type="button" data-i18n="launcher.direct_overlay_fullscreen">Fullscreen</button>
+        <a class="direct-play-btn" id="btn-direct-open-tab" href="#" target="_blank" rel="noopener noreferrer" data-i18n="launcher.direct_overlay_new_tab">Open Tab ↗</a>
+      </div>
+    </div>
+    <iframe id="direct-play-frame" src="about:blank" allow="fullscreen; gamepad; accelerometer; gyroscope; autoplay"></iframe>
+  </div>
+
+  <!-- PC/TV Mobile-Only Direct Play Gate Modal -->
+  <div class="hub-modal-backdrop" id="mobile-only-modal" role="dialog" aria-modal="true" aria-labelledby="mobile-only-title">
+    <div class="hub-modal-card">
+      <div class="hub-modal-head">
+        <span class="mode-section-badge badge-mobile-only" id="mobile-only-badge">📱 <span data-i18n="launcher.direct_mobile_only_badge">Mobile only</span></span>
+        <button class="hub-modal-close" id="btn-close-mobile-modal" type="button" aria-label="Close">✕</button>
+      </div>
+      <h3 class="hub-modal-title" id="mobile-only-title" data-i18n="launcher.mobile_only_title">Mobile-Only Direct Play</h3>
+      <p class="hub-modal-desc" id="mobile-only-desc"></p>
+      <div class="hub-modal-qr-box">
+        <div class="modal-qr-frame" id="mobile-only-qr"></div>
+        <div class="hub-modal-scan-hint" id="mobile-only-scan-hint" data-i18n="launcher.mobile_only_scan_hint">Scan with your phone camera to launch directly</div>
+        <div class="hub-modal-url-row">
+          <span class="hub-modal-url-text" id="mobile-only-url"></span>
+          <button class="btn btn-primary btn-sm" id="btn-copy-mobile-link" type="button" data-i18n="common.copy">Copy</button>
+        </div>
+      </div>
+      <div class="hub-modal-actions">
+        <a class="btn btn-blue" id="btn-mobile-switch-ctrl" href="/screen" style="display:none;" data-i18n="launcher.mobile_only_switch_ctrl">Play on PC/TV via Controller Room</a>
+        <button class="btn" id="btn-mobile-modal-close" type="button" data-i18n="launcher.close">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Controller-Play Join Room Gate Modal -->
+  <div class="hub-modal-backdrop" id="controller-join-modal" role="dialog" aria-modal="true" aria-labelledby="ctrl-modal-title">
+    <div class="hub-modal-card">
+      <div class="hub-modal-head">
+        <span class="mode-section-badge badge-controller">🎮 <span data-i18n="launcher.controller_badge">Controller Play</span></span>
+        <button class="hub-modal-close" id="btn-close-ctrl-modal" type="button" aria-label="Close">✕</button>
+      </div>
+      <h3 class="hub-modal-title" id="ctrl-modal-title" data-i18n="launcher.ctrl_modal_title">Join a Room as Controller</h3>
+      <p class="hub-modal-desc" id="ctrl-modal-desc"></p>
+      <div class="hub-modal-active-box" id="ctrl-modal-active-box">
+        <p class="hub-modal-active-text" id="ctrl-modal-active-text"></p>
+        <a class="btn btn-primary" id="btn-ctrl-join-active" href="/controller"></a>
+      </div>
+      <div class="hub-modal-actions">
+        <a class="btn btn-blue" id="btn-ctrl-join-page" href="/controller" data-i18n="launcher.ctrl_modal_join_btn">Go to Join Room (Controller)</a>
+        <button class="btn" id="btn-ctrl-modal-close" type="button" data-i18n="launcher.close">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const i18n = window.GAME_I18N;
+    const DIRECT_CROSS_ORIGIN_SANDBOX =
+      "allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-orientation-lock allow-modals";
+
     let lastInfo = null;
     let isOnline = true;
     let activeCategory = "all";
     let searchQuery = "";
     let lastCatalogKey = "";
+    let activeDirectGame = null;
+    let activeMobileModalGame = null;
+    let activeCtrlModalGame = null;
+    let handledDeepLink = false;
+    let lastDetectedMobile = null;
+
+    const initialDirectGameId = (new URLSearchParams(window.location.search).get("direct") || "").trim();
 
     const launcherCatBar = document.getElementById("launcher-cat-bar");
     const launcherSearchInput = document.getElementById("launcher-search");
     const btnLauncherSearchClear = document.getElementById("btn-launcher-search-clear");
     const launcherFilterCount = document.getElementById("launcher-filter-count");
+
+    const deviceModePill = document.getElementById("device-mode-pill");
+    const deviceModeText = document.getElementById("device-mode-text");
+    const jumpDirectCount = document.getElementById("jump-direct-count");
+    const jumpControllerCount = document.getElementById("jump-controller-count");
+
+    const sectionDirectPlay = document.getElementById("section-direct-play");
+    const directGamesGrid = document.getElementById("direct-games-grid");
+    const directGamesCount = document.getElementById("direct-games-count");
+    const directSectionSub = document.getElementById("direct-section-sub");
+    const directSectionBadge = document.getElementById("direct-section-badge");
+
+    const controllerGamesGrid = document.getElementById("controller-games-grid");
+    const controllerGamesCount = document.getElementById("controller-games-count");
+    const controllerSectionSub = document.getElementById("controller-section-sub");
+    const controllerSectionBadge = document.getElementById("controller-section-badge");
+
+    const directPlayOverlay = document.getElementById("direct-play-overlay");
+    const directPlayTitle = document.getElementById("direct-play-title");
+    const directPlayFrame = document.getElementById("direct-play-frame");
+    const btnDirectBack = document.getElementById("btn-direct-back");
+    const btnDirectFullscreen = document.getElementById("btn-direct-fullscreen");
+    const btnDirectOpenTab = document.getElementById("btn-direct-open-tab");
+
+    const mobileOnlyModal = document.getElementById("mobile-only-modal");
+    const mobileOnlyDesc = document.getElementById("mobile-only-desc");
+    const mobileOnlyQr = document.getElementById("mobile-only-qr");
+    const mobileOnlyUrl = document.getElementById("mobile-only-url");
+    const btnCopyMobileLink = document.getElementById("btn-copy-mobile-link");
+    const btnMobileSwitchCtrl = document.getElementById("btn-mobile-switch-ctrl");
+    const btnCloseMobileModal = document.getElementById("btn-close-mobile-modal");
+    const btnMobileModalClose = document.getElementById("btn-mobile-modal-close");
+
+    const controllerJoinModal = document.getElementById("controller-join-modal");
+    const ctrlModalDesc = document.getElementById("ctrl-modal-desc");
+    const ctrlModalActiveBox = document.getElementById("ctrl-modal-active-box");
+    const ctrlModalActiveText = document.getElementById("ctrl-modal-active-text");
+    const btnCtrlJoinActive = document.getElementById("btn-ctrl-join-active");
+    const btnCtrlJoinPage = document.getElementById("btn-ctrl-join-page");
+    const btnCloseCtrlModal = document.getElementById("btn-close-ctrl-modal");
+    const btnCtrlModalClose = document.getElementById("btn-ctrl-modal-close");
 
     const EXTRA_COPY = {
       en: {
@@ -1476,7 +2306,7 @@
         howHeading: "Phones + Screen = Console",
         howSub: "Open a room on your TV or PC browser, scan the QR code with any smartphone, and play together instantly.",
         catalogHeadline: "Games for every group and mood",
-        catalogSub: "Play local multiplayer games together on one screen using smartphones as controllers. Join a room to unlock and launch any title in your library.",
+        catalogSub: "Choose Direct Play on your smartphone to play instantly without a room, or Controller Play to host on PC/TV and connect phones as gamepads.",
       },
       vi: {
         navGames: "Trò chơi",
@@ -1488,9 +2318,28 @@
         howHeading: "Điện thoại + Màn hình = Console",
         howSub: "Mở phòng trên trình duyệt TV hoặc PC, quét mã QR bằng điện thoại và chơi cùng nhau ngay lập tức.",
         catalogHeadline: "Trò chơi cho mọi nhóm bạn và mọi cuộc vui",
-        catalogSub: "Chơi game nhiều người trên cùng một màn hình bằng điện thoại làm tay cầm. Vào phòng để mở khóa và chọn trò chơi.",
+        catalogSub: "Chọn Chơi trực tiếp trên điện thoại để chơi luôn không cần phòng, hoặc Chơi tay cầm để mở màn hình trên PC/TV và ghép điện thoại làm tay cầm.",
       },
     };
+
+    function isMobileDevice() {
+      const ua = (navigator && navigator.userAgent) || "";
+      if (/SmartTV|SMART-TV|GoogleTV|Android TV|AppleTV|Tizen|Web0S|webOS|NetCast|BRAVIA|CrKey|Roku|Xbox|PlayStation/i.test(ua)) {
+        return false;
+      }
+      if (/iPhone|iPod|Android.*Mobile|Mobile|BlackBerry|IEMobile|Opera Mini|Windows Phone/i.test(ua)) {
+        return true;
+      }
+      if (navigator && navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") {
+        return navigator.userAgentData.mobile;
+      }
+      const coarsePointer = typeof window.matchMedia === "function" &&
+        window.matchMedia("(pointer: coarse)").matches &&
+        window.matchMedia("(hover: none)").matches;
+      const screenW = window.screen && window.screen.width ? window.screen.width : window.innerWidth;
+      const minScreen = Math.min(screenW || window.innerWidth, window.innerWidth);
+      return Boolean(coarsePointer && minScreen <= 900 && ((navigator && navigator.maxTouchPoints) || 0) > 0);
+    }
 
     function getControllerUrl() {
       const lang = encodeURIComponent(i18n.getLang());
@@ -1500,12 +2349,221 @@
       return `${window.location.origin}/controller?lang=${lang}`;
     }
 
+    function getScreenUrlForGame(gameId) {
+      const lang = encodeURIComponent(i18n.getLang());
+      return `/screen?game=${encodeURIComponent(gameId)}&lang=${lang}`;
+    }
+
+    function getDirectShareUrl(gameId) {
+      const lang = encodeURIComponent(i18n.getLang());
+      return `${window.location.origin}/?direct=${encodeURIComponent(gameId)}&lang=${lang}`;
+    }
+
+    function clearDirectQueryParam() {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.has("direct")) {
+          url.searchParams.delete("direct");
+          const next = url.pathname + (url.search ? url.search : "") + url.hash;
+          window.history.replaceState(null, "", next);
+        }
+      } catch {}
+    }
+
+    function syncBodyModalLock() {
+      const hasOpenLayer =
+        (directPlayOverlay && directPlayOverlay.classList.contains("visible")) ||
+        (mobileOnlyModal && mobileOnlyModal.classList.contains("visible")) ||
+        (controllerJoinModal && controllerJoinModal.classList.contains("visible"));
+      document.body.style.overflow = hasOpenLayer ? "hidden" : "";
+    }
+
     function escapeHtml(str) {
       return String(str || "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function getSafeExternalUrl(rawUrl) {
+      if (!rawUrl || typeof rawUrl !== "string") return "";
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+          return parsed.toString();
+        }
+      } catch {}
+      return "";
+    }
+
+    function getExternalBadgeLabel(g) {
+      if (!g || g.source !== "external") return "";
+      if (g.mode === "generated_controller") return "Link · Auto Pad";
+      const minP = Math.max(1, Number(g.minPlayers) || 1);
+      const maxP = Math.max(minP, Number(g.maxPlayers) || minP);
+      if (g.mode === "external_pair") return `Link · ${maxP}P`;
+      if (g.mode === "solo_link") return "Link · 1P";
+      return g.playerUrl && !g.screenUrl ? "Link · 1P" : `Link · ${maxP}P`;
+    }
+
+    function updateDirectPlayOverlayCopy() {
+      if (!activeDirectGame) return;
+      const loc = i18n.localizeGame(activeDirectGame);
+      if (directPlayTitle) directPlayTitle.textContent = loc.name || activeDirectGame.id;
+    }
+
+    function openDirectPlayOverlay(game, directUrl) {
+      activeDirectGame = game;
+      updateDirectPlayOverlayCopy();
+      if (btnDirectOpenTab) {
+        btnDirectOpenTab.href = directUrl;
+      }
+      if (directPlayFrame) {
+        let isCrossOrigin = false;
+        try {
+          isCrossOrigin = new URL(directUrl, window.location.origin).origin !== window.location.origin;
+        } catch {}
+        if (isCrossOrigin) {
+          directPlayFrame.setAttribute("sandbox", DIRECT_CROSS_ORIGIN_SANDBOX);
+        } else {
+          directPlayFrame.removeAttribute("sandbox");
+        }
+        directPlayFrame.src = directUrl;
+      }
+      if (directPlayOverlay) {
+        directPlayOverlay.classList.add("visible");
+      }
+      syncBodyModalLock();
+    }
+
+    function closeDirectPlayOverlay() {
+      if (document.fullscreenElement && directPlayOverlay && directPlayOverlay.contains(document.fullscreenElement)) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+      if (directPlayOverlay) {
+        directPlayOverlay.classList.remove("visible");
+      }
+      if (directPlayFrame) {
+        directPlayFrame.src = "about:blank";
+        directPlayFrame.removeAttribute("sandbox");
+      }
+      activeDirectGame = null;
+      clearDirectQueryParam();
+      syncBodyModalLock();
+    }
+
+    function renderMobileOnlyModalContent() {
+      if (!activeMobileModalGame) return;
+      const g = activeMobileModalGame;
+      const loc = i18n.localizeGame(g);
+      const shareUrl = getDirectShareUrl(g.id);
+      if (mobileOnlyDesc) {
+        mobileOnlyDesc.textContent = i18n.t("launcher.mobile_only_desc", { name: loc.name || g.id });
+      }
+      if (mobileOnlyUrl) {
+        mobileOnlyUrl.textContent = shareUrl;
+      }
+      if (mobileOnlyQr && window.QRCodeSVG) {
+        try {
+          mobileOnlyQr.innerHTML = window.QRCodeSVG.encode(shareUrl);
+        } catch {
+          mobileOnlyQr.innerHTML = "";
+        }
+      }
+      if (btnMobileSwitchCtrl) {
+        if (i18n.supportsControllerPlay(g)) {
+          btnMobileSwitchCtrl.style.display = "";
+          btnMobileSwitchCtrl.href = getScreenUrlForGame(g.id);
+          btnMobileSwitchCtrl.textContent = i18n.t("launcher.mobile_only_switch_ctrl");
+        } else {
+          btnMobileSwitchCtrl.style.display = "none";
+        }
+      }
+    }
+
+    function openMobileOnlyModal(game) {
+      if (!game) return;
+      activeMobileModalGame = game;
+      renderMobileOnlyModalContent();
+      if (mobileOnlyModal) {
+        mobileOnlyModal.classList.add("visible");
+      }
+      syncBodyModalLock();
+    }
+
+    function closeMobileOnlyModal() {
+      if (mobileOnlyModal) {
+        mobileOnlyModal.classList.remove("visible");
+      }
+      activeMobileModalGame = null;
+      clearDirectQueryParam();
+      syncBodyModalLock();
+    }
+
+    function renderControllerJoinModalContent() {
+      if (!activeCtrlModalGame) return;
+      const g = activeCtrlModalGame;
+      const loc = i18n.localizeGame(g);
+      const lang = encodeURIComponent(i18n.getLang());
+      if (ctrlModalDesc) {
+        ctrlModalDesc.textContent = i18n.t("launcher.ctrl_modal_desc", { name: loc.name || g.id });
+      }
+      if (btnCtrlJoinPage) {
+        btnCtrlJoinPage.href = `/controller?lang=${lang}`;
+        btnCtrlJoinPage.textContent = i18n.t("launcher.ctrl_modal_join_btn");
+      }
+      const rawCode = lastInfo && lastInfo.latestRawCode ? String(lastInfo.latestRawCode).trim() : "";
+      const displayCode = (lastInfo && lastInfo.latestRoom) || rawCode;
+      if (ctrlModalActiveBox && ctrlModalActiveText && btnCtrlJoinActive) {
+        if (rawCode) {
+          ctrlModalActiveBox.classList.add("visible");
+          ctrlModalActiveText.textContent = i18n.t("launcher.ctrl_modal_active_room", { code: displayCode });
+          btnCtrlJoinActive.href = `/controller?code=${encodeURIComponent(rawCode)}&lang=${lang}`;
+          btnCtrlJoinActive.textContent = i18n.t("launcher.ctrl_modal_join_active_btn", { code: displayCode });
+        } else {
+          ctrlModalActiveBox.classList.remove("visible");
+        }
+      }
+    }
+
+    function openControllerJoinModal(game) {
+      if (!game) return;
+      activeCtrlModalGame = game;
+      renderControllerJoinModalContent();
+      if (controllerJoinModal) {
+        controllerJoinModal.classList.add("visible");
+      }
+      syncBodyModalLock();
+    }
+
+    function closeControllerJoinModal() {
+      if (controllerJoinModal) {
+        controllerJoinModal.classList.remove("visible");
+      }
+      activeCtrlModalGame = null;
+      syncBodyModalLock();
+    }
+
+    function launchDirectPlay(game, options = {}) {
+      if (!game) return;
+      if (!isMobileDevice()) {
+        openMobileOnlyModal(game);
+        return;
+      }
+      if (!i18n.supportsDirectPlay(game)) {
+        if (i18n.supportsControllerPlay(game)) {
+          openControllerJoinModal(game);
+        }
+        return;
+      }
+      const directUrl = getSafeExternalUrl(game.playerUrl || game.screenUrl);
+      if (!directUrl) return;
+      if (game.launchMode === "new_tab" && !options.fromDeepLink) {
+        window.open(directUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+      openDirectPlayOverlay(game, directUrl);
     }
 
     function applyHeroCopy() {
@@ -1520,6 +2578,41 @@
       document.getElementById("how-sub").textContent = copy.howSub;
       document.getElementById("catalog-headline").textContent = copy.catalogHeadline;
       document.getElementById("catalog-sub").textContent = copy.catalogSub;
+    }
+
+    function updateDeviceModeBanner(isMobile) {
+      if (deviceModePill && deviceModeText) {
+        deviceModePill.classList.toggle("is-mobile", isMobile);
+        deviceModePill.classList.toggle("is-desktop", !isMobile);
+        deviceModeText.textContent = isMobile
+          ? i18n.t("launcher.device_mobile")
+          : i18n.t("launcher.device_desktop");
+      }
+      if (sectionDirectPlay) {
+        sectionDirectPlay.classList.toggle("is-desktop-locked", !isMobile);
+      }
+      if (directSectionSub) {
+        directSectionSub.textContent = isMobile
+          ? i18n.t("launcher.direct_section_sub_mobile")
+          : i18n.t("launcher.direct_section_sub_desktop");
+      }
+      if (directSectionBadge) {
+        directSectionBadge.className = "mode-section-badge " + (isMobile ? "badge-ready" : "badge-mobile-only");
+        directSectionBadge.textContent = isMobile
+          ? `✓ ${i18n.t("launcher.direct_no_room_badge")}`
+          : `🔒 ${i18n.t("launcher.direct_mobile_only_badge")}`;
+      }
+      if (controllerSectionSub) {
+        controllerSectionSub.textContent = isMobile
+          ? i18n.t("launcher.controller_section_sub_mobile")
+          : i18n.t("launcher.controller_section_sub_desktop");
+      }
+      if (controllerSectionBadge) {
+        controllerSectionBadge.className = "mode-section-badge badge-controller";
+        controllerSectionBadge.textContent = isMobile
+          ? `📱 ${i18n.t("launcher.controller_join_badge")}`
+          : `📺 ${i18n.t("launcher.controller_screen_badge")}`;
+      }
     }
 
     function renderCategoryBar(games) {
@@ -1543,9 +2636,270 @@
       }
     }
 
+    function buildGameCard(g, idx, sectionMode, isMobile) {
+      const personSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+      const phoneSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="11" y1="18" x2="13" y2="18"/></svg>`;
+      const lockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
+      const padSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="6"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><circle cx="15.5" cy="10.5" r="1" fill="currentColor"/><circle cx="17.5" cy="13.5" r="1" fill="currentColor"/></svg>`;
+
+      const loc = i18n.localizeGame(g);
+      const card = document.createElement("div");
+      const isDirectSection = sectionMode === "direct";
+      const isDesktopDirectGate = isDirectSection && !isMobile;
+
+      card.className = "game-card" + (
+        isDirectSection
+          ? (isMobile ? " card-direct-mobile" : " card-mobile-only")
+          : (isMobile ? " card-controller-mobile" : " card-controller-play")
+      );
+      card.dataset.gameId = g.id;
+      card.dataset.playSection = sectionMode;
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("role", "button");
+      card.style.setProperty("--card-accent", g.accent || (isDirectSection ? "#35c255" : "#0084ff"));
+
+      const fallback = document.createElement("div");
+      fallback.className = "game-cover-fallback";
+      fallback.setAttribute("aria-hidden", "true");
+      fallback.textContent = i18n.getGameMonogram(loc.name || g.id);
+      card.appendChild(fallback);
+
+      const bgUrl = g.backgroundUrl || g.iconUrl || "";
+      if (bgUrl) {
+        const img = document.createElement("img");
+        img.className = "game-cover";
+        img.src = bgUrl;
+        img.alt = loc.name;
+        img.loading = idx < 8 ? "eager" : "lazy";
+        img.decoding = "async";
+        img.addEventListener("error", () => {
+          img.style.display = "none";
+          card.classList.add("img-fallback-active");
+        });
+        card.appendChild(img);
+      } else {
+        card.classList.add("img-fallback-active");
+      }
+
+      const scrim = document.createElement("div");
+      scrim.className = "game-card-scrim";
+      card.appendChild(scrim);
+
+      const badgesTop = document.createElement("div");
+      badgesTop.className = "game-badges-top";
+
+      const modeTag = document.createElement("span");
+      if (isDirectSection) {
+        modeTag.className = "game-mini-tag " + (isMobile ? "tag-direct" : "tag-mobile-lock");
+        modeTag.textContent = isMobile
+          ? `📱 ${i18n.t("launcher.direct_badge")}`
+          : `📱 ${i18n.t("launcher.direct_mobile_only_badge")}`;
+      } else {
+        modeTag.className = "game-mini-tag tag-controller";
+        modeTag.textContent = `🎮 ${i18n.t("launcher.controller_badge")}`;
+      }
+      badgesTop.appendChild(modeTag);
+
+      const isFps = String(g.controllerTemplate || "").toLowerCase() === "fps" ||
+        (Array.isArray(g.tags) && g.tags.some((t) => String(t).toLowerCase() === "fps"));
+      if (isFps) {
+        const b = document.createElement("span");
+        b.className = "game-mini-tag tag-fps";
+        b.textContent = i18n.t("ctrl.badge_fps");
+        badgesTop.appendChild(b);
+      }
+      if (i18n.hasSplitBrain(g)) {
+        const b = document.createElement("span");
+        b.className = "game-mini-tag tag-sb";
+        b.textContent = i18n.t("ctrl.badge_split_brain");
+        badgesTop.appendChild(b);
+      } else if (!isFps && g.category) {
+        const categoryLabels = {
+          action: { en: "Action", vi: "Hành động" },
+          racing: { en: "Racing", vi: "Đua xe" },
+          fps: { en: "FPS", vi: "Bắn súng" },
+          board: { en: "Board & Card", vi: "Bàn cờ & Bài" },
+          casual: { en: "Puzzle & Casual", vi: "Giải đố" },
+          multiplayer: { en: "Multiplayer", vi: "Nhiều người" },
+        };
+        const b = document.createElement("span");
+        b.className = "game-mini-tag";
+        b.textContent = (categoryLabels[g.category] || {})[i18n.getLang()] || g.category;
+        badgesTop.appendChild(b);
+      }
+      if (g.source === "external") {
+        const extLabel = getExternalBadgeLabel(g);
+        if (extLabel) {
+          const extBadge = document.createElement("span");
+          extBadge.className = "game-mini-tag tag-ext";
+          extBadge.textContent = extLabel;
+          badgesTop.appendChild(extBadge);
+        }
+      }
+      const cardTop = document.createElement("div");
+      cardTop.className = "game-card-top";
+      cardTop.appendChild(badgesTop);
+
+      const minP = Math.max(1, Number(g.minPlayers) || 1);
+      const maxP = Math.max(minP, Number(g.maxPlayers) || minP);
+      const playerLabel = isDirectSection
+        ? "1"
+        : (minP === maxP ? String(minP) : `${minP} - ${maxP}`);
+
+      const playersEl = document.createElement("span");
+      playersEl.className = "game-players-top";
+      playersEl.innerHTML = `${personSvg}<span>${escapeHtml(playerLabel)}</span>`;
+      cardTop.appendChild(playersEl);
+      card.appendChild(cardTop);
+
+      const headEl = document.createElement("div");
+      headEl.className = "game-head";
+      headEl.innerHTML = `
+        <div class="game-title-col">
+          <div class="game-title">${escapeHtml(loc.name)}</div>
+          <span class="game-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
+        </div>
+      `;
+      card.appendChild(headEl);
+
+      const descEl = document.createElement("p");
+      descEl.className = "game-desc";
+      descEl.textContent = loc.description || "";
+      card.appendChild(descEl);
+
+      const footEl = document.createElement("div");
+      footEl.className = "game-footer";
+
+      if (isDirectSection) {
+        if (isDesktopDirectGate) {
+          // PC/TV: NEVER render a direct-play <a href>; show mobile-only gate button
+          footEl.innerHTML = `
+            <span class="game-room-badge badge-mobile-only">${lockSvg}<span>${escapeHtml(i18n.t("launcher.direct_mobile_only_badge"))}</span></span>
+            <button class="game-launch-btn btn-mobile-only" type="button" data-action="mobile-only-gate">${escapeHtml(i18n.t("launcher.direct_mobile_only_btn"))}</button>
+          `;
+        } else {
+          const isNewTab = g.launchMode === "new_tab";
+          const btnText = isNewTab
+            ? i18n.t("launcher.direct_open_tab_btn")
+            : i18n.t("launcher.direct_play_btn");
+          footEl.innerHTML = `
+            <span class="game-room-badge badge-direct-ready">${phoneSvg}<span>${escapeHtml(i18n.t("launcher.direct_no_room_badge"))}</span></span>
+            <button class="game-launch-btn btn-direct-play" type="button" data-action="direct-play">${escapeHtml(btnText)}</button>
+          `;
+        }
+
+        const triggerDirect = (event) => {
+          if (event) event.stopPropagation();
+          launchDirectPlay(g);
+        };
+        const btn = footEl.querySelector("button");
+        if (btn) btn.addEventListener("click", triggerDirect);
+        card.addEventListener("click", triggerDirect);
+        card.addEventListener("keydown", (event) => {
+          if (event.target !== card) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            triggerDirect(event);
+          }
+        });
+      } else {
+        if (isMobile) {
+          // Mobile: NEVER launch controller games directly — open join-room modal
+          footEl.innerHTML = `
+            <span class="game-room-badge badge-controller">${padSvg}<span>${escapeHtml(i18n.t("launcher.controller_join_badge"))}</span></span>
+            <button class="game-launch-btn btn-controller-join" type="button" data-action="controller-join">${escapeHtml(i18n.t("launcher.controller_join_btn"))}</button>
+          `;
+          const triggerCtrlModal = (event) => {
+            if (event) event.stopPropagation();
+            openControllerJoinModal(g);
+          };
+          const btn = footEl.querySelector("button");
+          if (btn) btn.addEventListener("click", triggerCtrlModal);
+          card.addEventListener("click", triggerCtrlModal);
+          card.addEventListener("keydown", (event) => {
+            if (event.target !== card) return;
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              triggerCtrlModal(event);
+            }
+          });
+        } else {
+          // PC/TV: opens room screen with ?game=<id>&lang=<lang>
+          const screenHref = getScreenUrlForGame(g.id);
+          footEl.innerHTML = `
+            <span class="game-room-badge badge-controller">${padSvg}<span>${escapeHtml(i18n.t("launcher.controller_screen_badge"))}</span></span>
+            <a class="game-launch-btn btn-controller-screen" href="${escapeHtml(screenHref)}" data-action="open-screen">${escapeHtml(i18n.t("launcher.controller_open_screen_btn"))}</a>
+          `;
+          const linkEl = footEl.querySelector("a");
+          if (linkEl) {
+            linkEl.addEventListener("click", (event) => {
+              event.stopPropagation();
+            });
+          }
+          card.addEventListener("click", () => {
+            window.location.href = screenHref;
+          });
+          card.addEventListener("keydown", (event) => {
+            if (event.target !== card) return;
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              window.location.href = screenHref;
+            }
+          });
+        }
+      }
+
+      card.appendChild(footEl);
+      return card;
+    }
+
+    function renderModeGrid(gridEl, gamesList, allList, emptyKey, sectionMode, isMobile) {
+      if (!gridEl) return;
+      gridEl.innerHTML = "";
+      if (!allList.length) {
+        gridEl.innerHTML = `<p style="color:var(--text-2);font-size:14px;text-align:center;grid-column:1/-1;margin:12px 0;">${escapeHtml(i18n.t("launcher.no_games"))}</p>`;
+        return;
+      }
+      if (!gamesList.length) {
+        const empty = document.createElement("div");
+        empty.className = "catalog-empty";
+        const hasActiveFilter = activeCategory !== "all" || searchQuery.trim().length > 0;
+        empty.innerHTML = `
+          <div style="font-size:14.5px;font-weight:700;color:#d4d4d8;">${escapeHtml(i18n.t(emptyKey))}</div>
+          ${hasActiveFilter ? `<button type="button" class="btn btn-sm btn-primary" data-reset-filters="1">${escapeHtml(i18n.t("catalog.reset_filters"))}</button>` : ""}
+        `;
+        const resetBtn = empty.querySelector("[data-reset-filters]");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            activeCategory = "all";
+            searchQuery = "";
+            if (launcherSearchInput) launcherSearchInput.value = "";
+            renderGamesCatalog(allList, true);
+          });
+        }
+        gridEl.appendChild(empty);
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      gamesList.forEach((g, idx) => {
+        frag.appendChild(buildGameCard(g, idx, sectionMode, isMobile));
+      });
+      gridEl.appendChild(frag);
+    }
+
     function renderGamesCatalog(games, force = false) {
       const list = Array.isArray(games) ? games : [];
-      const key = JSON.stringify([i18n.getLang(), activeCategory, searchQuery, list.map((g) => g.id)]);
+      const isMobile = isMobileDevice();
+      lastDetectedMobile = isMobile;
+      updateDeviceModeBanner(isMobile);
+
+      const key = JSON.stringify([
+        i18n.getLang(),
+        isMobile,
+        activeCategory,
+        searchQuery,
+        list.map((g) => `${g.id}:${g.source || ""}:${g.mode || ""}:${g.allowDirectPlay}:${g.allowControllerPlay}:${g.launchMode || ""}:${g.playerUrl || ""}:${g.screenUrl || ""}:${g.controllerUrl || ""}:${g.updatedAt || ""}`),
+      ]);
       if (!force && key === lastCatalogKey) return;
       lastCatalogKey = key;
 
@@ -1554,6 +2908,8 @@
       const filtered = list.filter(
         (g) => i18n.matchesCategory(g, activeCategory) && i18n.matchesSearch(g, searchQuery)
       );
+      const directGames = filtered.filter((g) => i18n.supportsDirectPlay(g));
+      const controllerGames = filtered.filter((g) => i18n.supportsControllerPlay(g));
 
       if (launcherFilterCount) {
         launcherFilterCount.textContent = `${filtered.length} / ${list.length}`;
@@ -1561,169 +2917,34 @@
       if (btnLauncherSearchClear) {
         btnLauncherSearchClear.classList.toggle("visible", searchQuery.length > 0);
       }
+      if (directGamesCount) directGamesCount.textContent = String(directGames.length);
+      if (controllerGamesCount) controllerGamesCount.textContent = String(controllerGames.length);
+      if (jumpDirectCount) jumpDirectCount.textContent = String(directGames.length);
+      if (jumpControllerCount) jumpControllerCount.textContent = String(controllerGames.length);
 
-      const grid = document.getElementById("games-grid");
-      grid.innerHTML = "";
+      renderModeGrid(directGamesGrid, directGames, list, "launcher.direct_empty", "direct", isMobile);
+      renderModeGrid(controllerGamesGrid, controllerGames, list, "launcher.controller_empty", "controller", isMobile);
+    }
 
-      if (!list.length) {
-        grid.innerHTML = `<p style="color:var(--text-2);font-size:14px;text-align:center;grid-column:1/-1;">${escapeHtml(i18n.t("launcher.no_games"))}</p>`;
-        return;
+    function handleDirectDeepLinkIfNeeded(games) {
+      if (handledDeepLink || !initialDirectGameId || !Array.isArray(games)) return;
+      handledDeepLink = true;
+      const target = games.find((g) => g && g.id === initialDirectGameId);
+      if (!target) return;
+      if (i18n.supportsDirectPlay(target)) {
+        launchDirectPlay(target, { fromDeepLink: true });
+      } else if (i18n.supportsControllerPlay(target)) {
+        if (isMobileDevice()) {
+          openControllerJoinModal(target);
+        }
       }
-
-      if (!filtered.length) {
-        const empty = document.createElement("div");
-        empty.className = "catalog-empty";
-        empty.innerHTML = `
-          <div style="font-size:15px;font-weight:700;color:#e4e4e7;">${escapeHtml(i18n.t("catalog.no_matches"))}</div>
-          <button type="button" class="btn btn-sm btn-primary" id="btn-launcher-reset-filters">${escapeHtml(i18n.t("catalog.reset_filters"))}</button>
-        `;
-        const resetBtn = empty.querySelector("#btn-launcher-reset-filters");
-        if (resetBtn) {
-          resetBtn.addEventListener("click", () => {
-            activeCategory = "all";
-            searchQuery = "";
-            if (launcherSearchInput) launcherSearchInput.value = "";
-            renderGamesCatalog(list, true);
-          });
-        }
-        grid.appendChild(empty);
-        return;
-      }
-
-      const personSvg = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
-      const lockSvg = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
-
-      const frag = document.createDocumentFragment();
-      filtered.forEach((g, idx) => {
-        const loc = i18n.localizeGame(g);
-        const card = document.createElement("div");
-        card.className = "game-card";
-        card.dataset.gameId = g.id;
-        card.style.setProperty("--card-accent", g.accent || "#35c255");
-
-        const fallback = document.createElement("div");
-        fallback.className = "game-cover-fallback";
-        fallback.setAttribute("aria-hidden", "true");
-        fallback.textContent = i18n.getGameMonogram(loc.name || g.id);
-        card.appendChild(fallback);
-
-        const bgUrl = g.backgroundUrl || g.iconUrl || "";
-        if (bgUrl) {
-          const img = document.createElement("img");
-          img.className = "game-cover";
-          img.src = bgUrl;
-          img.alt = loc.name;
-          img.loading = idx < 8 ? "eager" : "lazy";
-          img.decoding = "async";
-          img.addEventListener("error", () => {
-            img.style.display = "none";
-            card.classList.add("img-fallback-active");
-          });
-          card.appendChild(img);
-        } else {
-          card.classList.add("img-fallback-active");
-        }
-
-        const scrim = document.createElement("div");
-        scrim.className = "game-card-scrim";
-        card.appendChild(scrim);
-
-        const badgesTop = document.createElement("div");
-        badgesTop.className = "game-badges-top";
-        const isFps = String(g.controllerTemplate || "").toLowerCase() === "fps" ||
-          (Array.isArray(g.tags) && g.tags.some((t) => String(t).toLowerCase() === "fps"));
-        if (isFps) {
-          const b = document.createElement("span");
-          b.className = "game-mini-tag tag-fps";
-          b.textContent = i18n.t("ctrl.badge_fps");
-          badgesTop.appendChild(b);
-        }
-        if (i18n.hasSplitBrain(g)) {
-          const b = document.createElement("span");
-          b.className = "game-mini-tag tag-sb";
-          b.textContent = i18n.t("ctrl.badge_split_brain");
-          badgesTop.appendChild(b);
-        } else if (!isFps && g.category) {
-          const categoryLabels = {
-            action: { en: "Action", vi: "Hành động" },
-            racing: { en: "Racing", vi: "Đua xe" },
-            fps: { en: "FPS", vi: "Bắn súng" },
-            board: { en: "Board & Card", vi: "Bàn cờ & Bài" },
-            casual: { en: "Puzzle & Casual", vi: "Giải đố" },
-            multiplayer: { en: "Multiplayer", vi: "Nhiều người" },
-          };
-          const b = document.createElement("span");
-          b.className = "game-mini-tag";
-          b.textContent = (categoryLabels[g.category] || {})[i18n.getLang()] || g.category;
-          badgesTop.appendChild(b);
-        } else if (!isFps && Array.isArray(g.tags)) {
-          const genre = g.tags.find((t) => !/^(local|cloudflare|sdk.*|\d+(-\d+)?p)$/i.test(String(t || "").trim()));
-          if (genre) {
-            const b = document.createElement("span");
-            b.className = "game-mini-tag";
-            b.textContent = genre;
-            badgesTop.appendChild(b);
-          }
-        }
-        if (g.playMode) {
-          const mode = document.createElement("span");
-          mode.className = "game-mini-tag";
-          mode.textContent = g.playMode === "offline"
-            ? "Offline"
-            : g.playMode === "same_room"
-              ? (i18n.getLang() === "vi" ? "Cùng phòng" : "Same room")
-              : (i18n.getLang() === "vi" ? "Online" : "Online");
-          badgesTop.appendChild(mode);
-        }
-        if (badgesTop.childNodes.length) card.appendChild(badgesTop);
-
-        const playerLabel =
-          g.minPlayers === g.maxPlayers
-            ? String(g.minPlayers)
-            : `${g.minPlayers} - ${g.maxPlayers}`;
-
-        const playersEl = document.createElement("span");
-        playersEl.className = "game-players-top";
-        playersEl.innerHTML = `${personSvg}<span>${escapeHtml(playerLabel)}</span>`;
-        card.appendChild(playersEl);
-
-        const headEl = document.createElement("div");
-        headEl.className = "game-head";
-        headEl.innerHTML = `
-          <div class="game-title-col">
-            <div class="game-title">${escapeHtml(loc.name)}</div>
-            <span class="game-stars" aria-label="5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
-          </div>
-        `;
-        card.appendChild(headEl);
-
-        const descEl = document.createElement("p");
-        descEl.className = "game-desc";
-        descEl.textContent = loc.description || "";
-        card.appendChild(descEl);
-
-        const footEl = document.createElement("div");
-        footEl.className = "game-footer";
-        const solo = Boolean(g.playerUrl);
-        footEl.innerHTML = `
-          <span class="game-room-badge">${solo ? "⌨" : lockSvg}<span>${solo ? "Chơi trực tiếp" : escapeHtml(i18n.t("launcher.game_room_badge"))}</span></span>
-          ${solo ? `<button class="game-launch-btn" type="button" data-play-game="${escapeHtml(g.id)}">Chơi trên website</button>` : `<span class="game-author">${escapeHtml(g.author || "")}</span>`}
-        `;
-        card.appendChild(footEl);
-
-        frag.appendChild(card);
-      });
-      grid.appendChild(frag);
-      grid.querySelectorAll("button[data-play-game]").forEach((button) => button.addEventListener("click", (event) => {
-        event.stopPropagation();
-        window.location.href = `/play/${encodeURIComponent(button.dataset.playGame)}`;
-      }));
     }
 
     function renderLauncher(forceCatalog = false) {
       i18n.applyDom(document);
       applyHeroCopy();
       document.title = i18n.t("launcher.title");
+      updateDeviceModeBanner(isMobileDevice());
 
       const ctrlUrl = getControllerUrl();
       document.getElementById("controller-url").textContent = ctrlUrl;
@@ -1741,6 +2962,10 @@
       statusEl.textContent = isOnline
         ? i18n.t("launcher.status_online")
         : i18n.t("launcher.status_offline");
+
+      if (activeDirectGame) updateDirectPlayOverlayCopy();
+      if (activeMobileModalGame) renderMobileOnlyModalContent();
+      if (activeCtrlModalGame) renderControllerJoinModalContent();
 
       if (!lastInfo) {
         document.getElementById("active-room-pill").textContent = i18n.t("launcher.no_active_room");
@@ -1766,7 +2991,68 @@
       });
 
       renderGamesCatalog(games, forceCatalog);
+      handleDirectDeepLinkIfNeeded(games);
     }
+
+    if (btnDirectBack) {
+      btnDirectBack.addEventListener("click", closeDirectPlayOverlay);
+    }
+    if (btnDirectFullscreen) {
+      btnDirectFullscreen.addEventListener("click", () => {
+        if (!directPlayOverlay) return;
+        if (!document.fullscreenElement) {
+          directPlayOverlay.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+    }
+
+    if (btnCloseMobileModal) btnCloseMobileModal.addEventListener("click", closeMobileOnlyModal);
+    if (btnMobileModalClose) btnMobileModalClose.addEventListener("click", closeMobileOnlyModal);
+    if (mobileOnlyModal) {
+      mobileOnlyModal.addEventListener("click", (event) => {
+        if (event.target === mobileOnlyModal) closeMobileOnlyModal();
+      });
+    }
+    if (btnCopyMobileLink) {
+      btnCopyMobileLink.addEventListener("click", () => {
+        if (!activeMobileModalGame) return;
+        const link = getDirectShareUrl(activeMobileModalGame.id);
+        navigator.clipboard?.writeText(link).catch(() => {});
+        btnCopyMobileLink.textContent = i18n.t("common.copied");
+        setTimeout(() => { btnCopyMobileLink.textContent = i18n.t("common.copy"); }, 1200);
+      });
+    }
+
+    if (btnCloseCtrlModal) btnCloseCtrlModal.addEventListener("click", closeControllerJoinModal);
+    if (btnCtrlModalClose) btnCtrlModalClose.addEventListener("click", closeControllerJoinModal);
+    if (controllerJoinModal) {
+      controllerJoinModal.addEventListener("click", (event) => {
+        if (event.target === controllerJoinModal) closeControllerJoinModal();
+      });
+    }
+
+    window.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if (directPlayOverlay && directPlayOverlay.classList.contains("visible")) {
+        event.preventDefault();
+        closeDirectPlayOverlay();
+      } else if (mobileOnlyModal && mobileOnlyModal.classList.contains("visible")) {
+        event.preventDefault();
+        closeMobileOnlyModal();
+      } else if (controllerJoinModal && controllerJoinModal.classList.contains("visible")) {
+        event.preventDefault();
+        closeControllerJoinModal();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      const nextMobile = isMobileDevice();
+      if (lastDetectedMobile !== null && nextMobile !== lastDetectedMobile) {
+        renderGamesCatalog((lastInfo && lastInfo.games) || [], true);
+      }
+    });
 
     if (launcherSearchInput) {
       launcherSearchInput.addEventListener("input", () => {

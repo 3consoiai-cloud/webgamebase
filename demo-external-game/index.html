@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Orb Arena — External GameHub Demo</title>
+  <script>
+    // Dynamically load GameHub Universal Bridge from ?hubOrigin= (fallback to local dev hub)
+    (function loadUniversalBridge() {
+      let bridgeOrigin = "http://127.0.0.1:8787";
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = params.get("hubOrigin");
+        if (raw) {
+          const parsed = new URL(raw);
+          if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+            bridgeOrigin = parsed.origin;
+          }
+        }
+      } catch {}
+      const script = document.createElement("script");
+      script.src = bridgeOrigin + "/bridges/universal-bridge.js";
+      script.async = false;
+      script.onerror = function () {};
+      document.head.appendChild(script);
+    })();
+  </script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(13, 19, 34, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --p1: #35c255;
+      --p2: #00a2ff;
+      --gold: #facc15;
+      --cyan: #22d3ee;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Scoreboard */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: rgba(8, 12, 22, 0.94);
+      border-bottom: 1px solid var(--border);
+      z-index: 5;
+      flex-shrink: 0;
+    }
+
+    .score-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1.5px solid var(--border);
+      min-width: 152px;
+    }
+
+    .score-card.p1 { border-color: rgba(53, 194, 85, 0.45); }
+    .score-card.p2 { border-color: rgba(0, 162, 255, 0.45); }
+    .score-card.inactive { opacity: 0.48; }
+
+    .p-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      color: #06100a;
+    }
+    .p1 .p-badge { background: var(--p1); }
+    .p2 .p-badge { background: var(--p2); color: #041220; }
+
+    .score-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .score-name {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .score-val {
+      font-size: 22px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .center-hud {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      text-align: center;
+    }
+
+    .arena-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .timer-pill {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    /* Main Canvas Container */
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+    }
+
+    #arena-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+
+    /* Round Over Overlay */
+    .banner {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 9, 18, 0.72);
+      backdrop-filter: blur(6px);
+      z-index: 10;
+    }
+
+    .banner.visible { display: flex; }
+
+    .banner-card {
+      background: #101727;
+      border: 1.5px solid rgba(34, 211, 238, 0.45);
+      border-radius: 20px;
+      padding: 24px 32px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      max-width: 420px;
+      width: 90%;
+    }
+
+    .banner-card h2 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 900;
+    }
+
+    .banner-card p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .btn-rematch {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 24px;
+      font-size: 14px;
+      font-weight: 900;
+      background: var(--cyan);
+      color: #05131a;
+      cursor: pointer;
+    }
+
+    /* Live On-Screen Keyboard & Bridge HUD */
+    .key-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(8, 12, 22, 0.96);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      z-index: 5;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .hud-label {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-right: 2px;
+    }
+
+    .hud-label.p1 { color: var(--p1); }
+    .hud-label.p2 { color: var(--p2); }
+
+    .kcap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: #141c2e;
+      color: #94a3b8;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 2px 0 #090d16;
+      transition: transform 0.05s ease, background 0.06s ease, color 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .kcap.p1.on {
+      background: var(--p1);
+      color: #051108;
+      border-color: transparent;
+      transform: translateY(1px) scale(0.95);
+      box-shadow: 0 0 14px rgba(53, 194, 85, 0.75);
+    }
+
+    .kcap.p2.on {
+      background: var(--p2);
+      color: #03111f;
+      border-color: transparent;
+      transform: translateY(1px) scale(0.95);
+      box-shadow: 0 0 14px rgba(0, 162, 255, 0.75);
+    }
+
+    .bridge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .bridge-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .bridge-dot.live {
+      background: var(--cyan);
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.85);
+    }
+
+    .mini-btn {
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #172034;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover { background: #212e49; }
+
+    @media (max-width: 700px) {
+      .score-card { min-width: 112px; padding: 4px 10px; }
+      .score-val { font-size: 18px; }
+      .key-hud { padding: 6px 10px; gap: 6px; }
+      .kcap { min-width: 24px; height: 22px; font-size: 10px; padding: 0 5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="score-card p1" id="card-p1">
+        <span class="p-badge">P1</span>
+        <div class="score-meta">
+          <span class="score-name" id="name-p1">PLAYER 1</span>
+          <span class="score-val" id="score-p1">0</span>
+        </div>
+      </div>
+
+      <div class="center-hud">
+        <div class="arena-title">NEON ORB ARENA</div>
+        <div class="timer-pill" id="timer-display">01:00</div>
+      </div>
+
+      <div class="score-card p2 inactive" id="card-p2">
+        <span class="p-badge">P2</span>
+        <div class="score-meta">
+          <span class="score-name" id="name-p2">PRESS ARROWS</span>
+          <span class="score-val" id="score-p2">0</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="arena-canvas" tabindex="0"></canvas>
+      <div class="banner" id="round-banner">
+        <div class="banner-card">
+          <h2 id="winner-title">MATCH COMPLETE</h2>
+          <p id="winner-desc">Press R / Start or click Rematch to play again.</p>
+          <button class="btn-rematch" id="btn-rematch" type="button">Play Again (R)</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="key-hud">
+      <div class="hud-group" aria-label="Player 1 live keyboard state">
+        <span class="hud-label p1">P1</span>
+        <span class="kcap p1" data-code="KeyW">W</span>
+        <span class="kcap p1" data-code="KeyA">A</span>
+        <span class="kcap p1" data-code="KeyS">S</span>
+        <span class="kcap p1" data-code="KeyD">D</span>
+        <span class="kcap p1" data-code="Space">SPACE</span>
+        <span class="kcap p1" data-code="ShiftLeft">PULSE</span>
+      </div>
+
+      <div class="hud-group">
+        <span class="bridge-pill">
+          <span class="bridge-dot" id="bridge-dot"></span>
+          <span id="bridge-status">Standalone · Keyboard</span>
+        </span>
+        <span class="bridge-pill" id="last-key-pill">Last: —</span>
+        <button class="mini-btn" id="btn-reset" type="button">Reset (R)</button>
+      </div>
+
+      <div class="hud-group" aria-label="Player 2 live keyboard state">
+        <span class="hud-label p2">P2</span>
+        <span class="kcap p2" data-code="ArrowUp">↑</span>
+        <span class="kcap p2" data-code="ArrowLeft">←</span>
+        <span class="kcap p2" data-code="ArrowDown">↓</span>
+        <span class="kcap p2" data-code="ArrowRight">→</span>
+        <span class="kcap p2" data-code="Enter">ENTER</span>
+        <span class="kcap p2" data-code="ShiftRight">PULSE</span>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const canvas = document.getElementById("arena-canvas");
+      const ctx = canvas.getContext("2d");
+
+      const scoreP1El = document.getElementById("score-p1");
+      const scoreP2El = document.getElementById("score-p2");
+      const nameP1El = document.getElementById("name-p1");
+      const nameP2El = document.getElementById("name-p2");
+      const cardP2El = document.getElementById("card-p2");
+      const timerEl = document.getElementById("timer-display");
+      const roundBanner = document.getElementById("round-banner");
+      const winnerTitle = document.getElementById("winner-title");
+      const winnerDesc = document.getElementById("winner-desc");
+      const btnRematch = document.getElementById("btn-rematch");
+      const btnReset = document.getElementById("btn-reset");
+      const bridgeDot = document.getElementById("bridge-dot");
+      const bridgeStatus = document.getElementById("bridge-status");
+      const lastKeyPill = document.getElementById("last-key-pill");
+
+      const keyCapEls = new Map();
+      document.querySelectorAll(".kcap[data-code]").forEach((el) => {
+        keyCapEls.set(el.getAttribute("data-code"), el);
+      });
+
+      const ROUND_SECONDS = 60;
+      const keysDown = new Set();
+      let width = 960;
+      let height = 540;
+      let timeLeft = ROUND_SECONDS;
+      let roundOver = false;
+      let p2Active = false;
+      let lastTs = performance.now();
+      let bgPulse = 0;
+
+      const particles = [];
+      const shockwaves = [];
+      const orbs = [];
+
+      function createPlayer(id, color, glow, startXRatio) {
+        return {
+          id,
+          color,
+          glow,
+          x: width * startXRatio,
+          y: height * 0.5,
+          vx: 0,
+          vy: 0,
+          angle: id === 1 ? 0 : Math.PI,
+          radius: 19,
+          score: 0,
+          dashCd: 0,
+          dashTimer: 0,
+          pulseCd: 0,
+          trail: [],
+          dashPrev: false,
+          pulsePrev: false,
+        };
+      }
+
+      const players = [
+        createPlayer(1, "#35c255", "rgba(53, 194, 85, 0.55)", 0.28),
+        createPlayer(2, "#00a2ff", "rgba(0, 162, 255, 0.55)", 0.72),
+      ];
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        width = Math.max(320, Math.floor(rect.width));
+        height = Math.max(220, Math.floor(rect.height));
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        players.forEach((p) => {
+          p.x = Math.max(p.radius + 8, Math.min(width - p.radius - 8, p.x));
+          p.y = Math.max(p.radius + 8, Math.min(height - p.radius - 8, p.y));
+        });
+      }
+
+      function spawnOrb() {
+        const roll = Math.random();
+        let kind = "energy";
+        let value = 1;
+        let radius = 10;
+        let color = "#22d3ee";
+        if (roll > 0.84) {
+          kind = "gold";
+          value = 3;
+          radius = 13;
+          color = "#facc15";
+        } else if (roll > 0.68) {
+          kind = "burst";
+          value = 2;
+          radius = 11;
+          color = "#f43f5e";
+        }
+        const pad = 42;
+        orbs.push({
+          x: pad + Math.random() * Math.max(40, width - pad * 2),
+          y: pad + Math.random() * Math.max(40, height - pad * 2),
+          vx: (Math.random() - 0.5) * 28,
+          vy: (Math.random() - 0.5) * 28,
+          radius,
+          value,
+          kind,
+          color,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+
+      function emitParticles(x, y, color, count, speed) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.35 + Math.random() * 0.85) * speed;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.35,
+            maxLife: 0.8,
+            size: 2.5 + Math.random() * 3.5,
+            color,
+          });
+        }
+      }
+
+      function emitShockwave(x, y, color, maxR) {
+        shockwaves.push({ x, y, color, r: 16, maxR, alpha: 0.95 });
+      }
+
+      function resetRound() {
+        timeLeft = ROUND_SECONDS;
+        roundOver = false;
+        roundBanner.classList.remove("visible");
+        orbs.length = 0;
+        particles.length = 0;
+        shockwaves.length = 0;
+
+        players[0].x = width * 0.28;
+        players[0].y = height * 0.5;
+        players[0].vx = 0;
+        players[0].vy = 0;
+        players[0].score = 0;
+        players[0].dashCd = 0;
+        players[0].dashTimer = 0;
+        players[0].pulseCd = 0;
+        players[0].trail.length = 0;
+
+        players[1].x = width * 0.72;
+        players[1].y = height * 0.5;
+        players[1].vx = 0;
+        players[1].vy = 0;
+        players[1].score = 0;
+        players[1].dashCd = 0;
+        players[1].dashTimer = 0;
+        players[1].pulseCd = 0;
+        players[1].trail.length = 0;
+
+        for (let i = 0; i < 12; i++) spawnOrb();
+        syncScoreHud();
+      }
+
+      function syncScoreHud() {
+        scoreP1El.textContent = String(players[0].score);
+        scoreP2El.textContent = String(players[1].score);
+        cardP2El.classList.toggle("inactive", !p2Active);
+        const secs = Math.max(0, Math.ceil(timeLeft));
+        const m = String(Math.floor(secs / 60)).padStart(2, "0");
+        const s = String(secs % 60).padStart(2, "0");
+        timerEl.textContent = m + ":" + s;
+      }
+
+      function updateKeyHud(code, pressed) {
+        const cap = keyCapEls.get(code);
+        if (cap) cap.classList.toggle("on", Boolean(pressed));
+        lastKeyPill.textContent = (pressed ? "down: " : "up: ") + code;
+      }
+
+      function normalizeEventCode(e) {
+        if (e.code) return e.code;
+        if (e.key === " ") return "Space";
+        return e.key || "";
+      }
+
+      const P2_CODES = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "ShiftRight"]);
+
+      window.addEventListener("keydown", (e) => {
+        const code = normalizeEventCode(e);
+        if (!code) return;
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+          e.preventDefault();
+        }
+        keysDown.add(code);
+        updateKeyHud(code, true);
+
+        if (P2_CODES.has(code) && !p2Active) {
+          p2Active = true;
+          nameP2El.textContent = "PLAYER 2";
+          syncScoreHud();
+        }
+        if (code === "KeyR" || (roundOver && (code === "Space" || code === "Enter"))) {
+          resetRound();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const code = normalizeEventCode(e);
+        if (!code) return;
+        keysDown.delete(code);
+        updateKeyHud(code, false);
+      });
+
+      window.addEventListener("blur", () => {
+        for (const code of Array.from(keysDown)) {
+          keysDown.delete(code);
+          updateKeyHud(code, false);
+        }
+      });
+
+      btnRematch.addEventListener("click", resetRound);
+      btnReset.addEventListener("click", resetRound);
+
+      function pollBridgeAndGamepads() {
+        const bridge = window.UniversalGameBridge;
+        if (bridge && bridge.isEmbedded) {
+          const connectedPlayers = typeof bridge.getPlayers === "function" ? bridge.getPlayers() : [];
+          bridgeDot.classList.add("live");
+          bridgeStatus.textContent = "Bridge Live · " + connectedPlayers.length + "P";
+          if (connectedPlayers[0] && connectedPlayers[0].nickname) {
+            nameP1El.textContent = connectedPlayers[0].nickname.toUpperCase().slice(0, 12);
+          }
+          if (connectedPlayers.length >= 2) {
+            p2Active = true;
+            nameP2El.textContent = (connectedPlayers[1].nickname || "PLAYER 2").toUpperCase().slice(0, 12);
+          }
+        } else {
+          bridgeDot.classList.remove("live");
+          bridgeStatus.textContent = "Standalone · Keyboard";
+        }
+      }
+
+      function readPlayerControls(slot) {
+        let ix = 0;
+        let iy = 0;
+        let dash = false;
+        let pulse = false;
+
+        if (slot === 0) {
+          if (keysDown.has("KeyA")) ix -= 1;
+          if (keysDown.has("KeyD")) ix += 1;
+          if (keysDown.has("KeyW")) iy -= 1;
+          if (keysDown.has("KeyS")) iy += 1;
+          dash = keysDown.has("Space");
+          pulse = keysDown.has("ShiftLeft");
+        } else {
+          if (keysDown.has("ArrowLeft")) ix -= 1;
+          if (keysDown.has("ArrowRight")) ix += 1;
+          if (keysDown.has("ArrowUp")) iy -= 1;
+          if (keysDown.has("ArrowDown")) iy += 1;
+          dash = keysDown.has("Enter");
+          pulse = keysDown.has("ShiftRight");
+        }
+
+        // Also blend virtual/physical Gamepad API input so gamepad-only bridgeMode works seamlessly
+        if (navigator.getGamepads) {
+          try {
+            const pads = navigator.getGamepads();
+            const gp = pads && pads[slot];
+            if (gp && gp.connected) {
+              const ax = Number(gp.axes && gp.axes[0]) || 0;
+              const ay = Number(gp.axes && gp.axes[1]) || 0;
+              if (Math.abs(ax) > 0.2 && ix === 0) ix = ax;
+              if (Math.abs(ay) > 0.2 && iy === 0) iy = ay;
+              if (gp.buttons && gp.buttons[0] && gp.buttons[0].pressed) dash = true;
+              if (gp.buttons && gp.buttons[1] && gp.buttons[1].pressed) pulse = true;
+            }
+          } catch {}
+        }
+
+        const len = Math.hypot(ix, iy);
+        if (len > 1) {
+          ix /= len;
+          iy /= len;
+        }
+        return { ix, iy, dash, pulse };
+      }
+
+      function triggerDash(player) {
+        if (player.dashCd > 0) return;
+        player.dashCd = 1.35;
+        player.dashTimer = 0.2;
+        const speed = 640;
+        player.vx = Math.cos(player.angle) * speed;
+        player.vy = Math.sin(player.angle) * speed;
+        emitShockwave(player.x, player.y, player.color, 64);
+        emitParticles(player.x, player.y, player.color, 14, 210);
+      }
+
+      function triggerPulse(player) {
+        if (player.pulseCd > 0) return;
+        player.pulseCd = 2.4;
+        emitShockwave(player.x, player.y, "#f43f5e", 170);
+        // Magnetically pull nearby orbs toward this player
+        for (let i = 0; i < orbs.length; i++) {
+          const o = orbs[i];
+          const dx = player.x - o.x;
+          const dy = player.y - o.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 1 && dist < 210) {
+            o.vx += (dx / dist) * 260;
+            o.vy += (dy / dist) * 260;
+          }
+        }
+      }
+
+      function update(dt) {
+        bgPulse += dt;
+        pollBridgeAndGamepads();
+
+        if (!roundOver) {
+          timeLeft -= dt;
+          if (timeLeft <= 0) {
+            timeLeft = 0;
+            roundOver = true;
+            if (!p2Active) {
+              winnerTitle.textContent = "SCORE: " + players[0].score;
+              winnerDesc.textContent = "Solo run complete! Connect a 2nd phone or press Arrows for 2P battle.";
+            } else if (players[0].score > players[1].score) {
+              winnerTitle.textContent = nameP1El.textContent + " WINS!";
+              winnerDesc.textContent = players[0].score + " – " + players[1].score + " · Press R / Start to rematch.";
+            } else if (players[1].score > players[0].score) {
+              winnerTitle.textContent = nameP2El.textContent + " WINS!";
+              winnerDesc.textContent = players[1].score + " – " + players[0].score + " · Press R / Start to rematch.";
+            } else {
+              winnerTitle.textContent = "IT'S A DRAW!";
+              winnerDesc.textContent = players[0].score + " – " + players[1].score + " · Press R / Start for tiebreaker.";
+            }
+            roundBanner.classList.add("visible");
+          }
+        }
+
+        const activeCount = p2Active ? 2 : 1;
+        for (let i = 0; i < activeCount; i++) {
+          const p = players[i];
+          const ctrl = roundOver ? { ix: 0, iy: 0, dash: false, pulse: false } : readPlayerControls(i);
+
+          if (p.dashCd > 0) p.dashCd = Math.max(0, p.dashCd - dt);
+          if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+          if (p.pulseCd > 0) p.pulseCd = Math.max(0, p.pulseCd - dt);
+
+          const accel = p.dashTimer > 0 ? 400 : 1450;
+          p.vx += ctrl.ix * accel * dt;
+          p.vy += ctrl.iy * accel * dt;
+
+          const drag = p.dashTimer > 0 ? Math.pow(0.28, dt) : Math.pow(0.015, dt);
+          p.vx *= drag;
+          p.vy *= drag;
+
+          if (Math.hypot(ctrl.ix, ctrl.iy) > 0.12) {
+            p.angle = Math.atan2(ctrl.iy, ctrl.ix);
+          }
+
+          if (ctrl.dash && !p.dashPrev) triggerDash(p);
+          if (ctrl.pulse && !p.pulsePrev) triggerPulse(p);
+          p.dashPrev = ctrl.dash;
+          p.pulsePrev = ctrl.pulse;
+
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+
+          // Arena bounce walls
+          const margin = p.radius + 6;
+          if (p.x < margin) { p.x = margin; p.vx = Math.abs(p.vx) * 0.55; }
+          if (p.x > width - margin) { p.x = width - margin; p.vx = -Math.abs(p.vx) * 0.55; }
+          if (p.y < margin) { p.y = margin; p.vy = Math.abs(p.vy) * 0.55; }
+          if (p.y > height - margin) { p.y = height - margin; p.vy = -Math.abs(p.vy) * 0.55; }
+
+          p.trail.push({ x: p.x, y: p.y });
+          if (p.trail.length > 14) p.trail.shift();
+        }
+
+        // Player-to-player bump collision (dashing steals an orb!)
+        if (p2Active && !roundOver) {
+          const a = players[0];
+          const b = players[1];
+          const dx = b.x - a.x;
+          const dy = b.y - a.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = a.radius + b.radius;
+          if (dist > 0.1 && dist < minDist) {
+            const nx = dx / dist;
+            const ny = dy / dist;
+            const overlap = (minDist - dist) * 0.52;
+            a.x -= nx * overlap;
+            a.y -= ny * overlap;
+            b.x += nx * overlap;
+            b.y += ny * overlap;
+
+            const bumpForce = a.dashTimer > 0 || b.dashTimer > 0 ? 460 : 210;
+            a.vx -= nx * bumpForce;
+            a.vy -= ny * bumpForce;
+            b.vx += nx * bumpForce;
+            b.vy += ny * bumpForce;
+            emitParticles((a.x + b.x) / 2, (a.y + b.y) / 2, "#ffffff", 12, 220);
+
+            if (a.dashTimer > 0 && b.dashTimer <= 0 && b.score > 0) {
+              b.score -= 1;
+              a.score += 1;
+              emitShockwave(b.x, b.y, a.color, 55);
+            } else if (b.dashTimer > 0 && a.dashTimer <= 0 && a.score > 0) {
+              a.score -= 1;
+              b.score += 1;
+              emitShockwave(a.x, a.y, b.color, 55);
+            }
+          }
+        }
+
+        // Update & collect orbs
+        for (let i = orbs.length - 1; i >= 0; i--) {
+          const o = orbs[i];
+          o.phase += dt * 3.2;
+          o.x += o.vx * dt;
+          o.y += o.vy * dt;
+          o.vx *= Math.pow(0.45, dt);
+          o.vy *= Math.pow(0.45, dt);
+          if (o.x < 24) { o.x = 24; o.vx = Math.abs(o.vx); }
+          if (o.x > width - 24) { o.x = width - 24; o.vx = -Math.abs(o.vx); }
+          if (o.y < 24) { o.y = 24; o.vy = Math.abs(o.vy); }
+          if (o.y > height - 24) { o.y = height - 24; o.vy = -Math.abs(o.vy); }
+
+          let collected = false;
+          for (let j = 0; j < activeCount; j++) {
+            const p = players[j];
+            if (Math.hypot(p.x - o.x, p.y - o.y) < p.radius + o.radius + 4) {
+              p.score += o.value;
+              if (o.kind === "burst") p.dashCd = 0;
+              emitParticles(o.x, o.y, o.color, 12 + o.value * 4, 175);
+              emitShockwave(o.x, o.y, o.color, 34 + o.value * 8);
+              orbs.splice(i, 1);
+              collected = true;
+              break;
+            }
+          }
+          if (collected) continue;
+        }
+
+        while (orbs.length < 12) spawnOrb();
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.life -= dt;
+          if (pt.life <= 0) { particles.splice(i, 1); continue; }
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vx *= Math.pow(0.18, dt);
+          pt.vy *= Math.pow(0.18, dt);
+        }
+
+        // Update shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 11);
+          sw.alpha -= dt * 2.7;
+          if (sw.alpha <= 0) shockwaves.splice(i, 1);
+        }
+
+        syncScoreHud();
+      }
+
+      function render() {
+        // Deep cyber grid background
+        ctx.fillStyle = "#070b14";
+        ctx.fillRect(0, 0, width, height);
+
+        const gridSize = 44;
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.065)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = (bgPulse * 8) % gridSize; x < width; x += gridSize) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+        }
+        for (let y = (bgPulse * 8) % gridSize; y < height; y += gridSize) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(width, y);
+        }
+        ctx.stroke();
+
+        // Center arena ring
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(width / 2, height / 2, Math.min(width, height) * 0.28, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Shockwaves
+        for (let i = 0; i < shockwaves.length; i++) {
+          const sw = shockwaves[i];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sw.alpha);
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Orbs
+        for (let i = 0; i < orbs.length; i++) {
+          const o = orbs[i];
+          const pulseR = o.radius + Math.sin(o.phase) * 2.2;
+          ctx.save();
+          ctx.shadowColor = o.color;
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = o.color;
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, pulseR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = 0.7;
+          ctx.beginPath();
+          ctx.arc(o.x - pulseR * 0.25, o.y - pulseR * 0.25, pulseR * 0.34, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Particles
+        for (let i = 0; i < particles.length; i++) {
+          const pt = particles[i];
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Players
+        const activeCount = p2Active ? 2 : 1;
+        for (let i = 0; i < activeCount; i++) {
+          const p = players[i];
+          // Motion trail
+          for (let t = 0; t < p.trail.length; t++) {
+            const pt = p.trail[t];
+            const ratio = (t + 1) / p.trail.length;
+            ctx.save();
+            ctx.globalAlpha = ratio * 0.26;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, p.radius * ratio * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+
+          // Dash ready halo
+          if (p.dashCd <= 0) {
+            ctx.save();
+            ctx.strokeStyle = p.color;
+            ctx.globalAlpha = 0.45;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius + 6, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Ship body
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = p.dashTimer > 0 ? 28 : 18;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Forward directional visor
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(p.radius + 4, 0);
+          ctx.lineTo(4, -7);
+          ctx.lineTo(4, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Player tag
+          ctx.save();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 11px Inter, system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("P" + p.id, p.x, p.y);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+      resetRound();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

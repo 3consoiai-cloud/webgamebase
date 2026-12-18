@@ -62,13 +62,19 @@
       }
 
       client.on("ready", (message) => {
-        state.players = (message.devices || []).map((device, id) => device ? { id, y: .5 } : null).filter(Boolean).slice(0, 2);
-        if (state.players.length === 2) start();
+        const prevById = new Map(state.players.map((p) => [p.id, p]));
+        state.players = (message.devices || [])
+          .map((device, id) => (id > 0 && device) ? { id, y: prevById.get(id)?.y ?? .5 } : null)
+          .filter(Boolean)
+          .slice(0, 2);
+        if (state.players.length === 2 && state.phase === "waiting") start();
+        else if (state.players.length < 2) { clearInterval(timer); state.phase = "waiting"; }
         showStatus(); render();
       });
 
       client.on("update", (message) => {
         const id = Number(message.device_id);
+        if (!Number.isFinite(id) || id <= 0) return;
         if (message.device_data == null) state.players = state.players.filter((player) => player.id !== id);
         else if (!state.players.some((player) => player.id === id) && state.players.length < 2) state.players.push({ id, y: .5 });
         if (state.players.length < 2) { clearInterval(timer); state.phase = "waiting"; }
@@ -83,9 +89,12 @@
         render();
       });
 
-      client.on("connection_lost", ({ device_id }) => {
-        state.players = state.players.filter((player) => player.id !== Number(device_id));
-        clearInterval(timer); state.phase = "waiting"; showStatus(); render();
+      client.on("connection_lost", ({ device_id } = {}) => {
+        const id = Number(device_id);
+        if (!Number.isFinite(id) || id <= 0) return;
+        state.players = state.players.filter((player) => player.id !== id);
+        if (state.players.length < 2) { clearInterval(timer); state.phase = "waiting"; }
+        showStatus(); render();
       });
 
       restart.addEventListener("click", start);

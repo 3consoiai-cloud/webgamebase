@@ -48,8 +48,21 @@
       client.on("ready", (message) => {
         connected = true; player.textContent = message.device_id || "?"; status.textContent = "Đã kết nối"; send();
       });
-      client.on("connection_lost", () => { connected = false; status.textContent = "Mất kết nối"; });
-      client.on("update", (message) => { if (message.device_data == null) { connected = false; status.textContent = "Đã rời phòng"; } });
+      client.on("connection_lost", (message) => {
+        const hasId = message && message.device_id !== undefined && message.device_id !== null;
+        if (hasId) {
+          const lostId = Number(message.device_id);
+          const isScreen = lostId === 0;
+          const isSelf = client.deviceId != null && lostId === Number(client.deviceId);
+          if (!isScreen && !isSelf) return;
+        }
+        connected = false; status.textContent = "Mất kết nối";
+      });
+      client.on("update", (message) => {
+        if (message && message.device_data == null && client.deviceId != null && Number(message.device_id) === Number(client.deviceId)) {
+          connected = false; status.textContent = "Đã rời phòng";
+        }
+      });
       client.ready({ location: "controller" });
       render();
     })();

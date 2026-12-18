@@ -1,0 +1,52 @@
+{
+  "id": "neon-orb-arena",
+  "name": "Neon Orb Arena",
+  "name_i18n": {
+    "en": "Neon Orb Arena",
+    "vi": "Đấu Trường Ngọc Neon"
+  },
+  "description": "Fast 1-2P neon arena game demonstrating GameHub Universal Bridge (phone touch -> real keyboard & gamepad events).",
+  "description_i18n": {
+    "en": "Fast 1-2P neon arena game demonstrating GameHub Universal Bridge (phone touch -> real keyboard & gamepad events).",
+    "vi": "Game đấu trường neon 1-2 người minh họa Universal Bridge (điện thoại tự sinh nút bấm -> sự kiện bàn phím & gamepad thật)."
+  },
+  "author": "GameHub Demo",
+  "category": "action",
+  "playMode": "same_room",
+  "mode": "generated_controller",
+  "minPlayers": 1,
+  "maxPlayers": 2,
+  "orientation": "landscape",
+  "accent": "#22d3ee",
+  "inputModes": ["controller", "keyboard", "touch"],
+  "tags": ["demo", "external", "arcade", "2p", "universal-bridge"],
+  "controllerConfig": {
+    "preset": "dpad",
+    "orientation": "landscape",
+    "bridgeMode": "both",
+    "buttons": [
+      { "id": "a", "label": "DASH", "color": "#22d3ee" },
+      { "id": "b", "label": "PULSE", "color": "#f43f5e" }
+    ],
+    "players": [
+      {
+        "up": "KeyW",
+        "down": "KeyS",
+        "left": "KeyA",
+        "right": "KeyD",
+        "a": "Space",
+        "b": "ShiftLeft",
+        "start": "KeyR"
+      },
+      {
+        "up": "ArrowUp",
+        "down": "ArrowDown",
+        "left": "ArrowLeft",
+        "right": "ArrowRight",
+        "a": "Enter",
+        "b": "ShiftRight",
+        "start": "KeyR"
+      }
+    ]
+  }
+}

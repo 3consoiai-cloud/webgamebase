@@ -1,33 +1,4 @@
 {
-  "generatedAt": "2026-12-11T11:04:31.280Z",
-  "games": [
-    {
-      "id": "pingpong-2p",
-      "name": "Ping Pong 2P",
-      "name_i18n": {
-        "en": "Ping Pong 2P",
-        "vi": "Ping Pong 2 Người"
-      },
-      "description": "Fast local multiplayer table tennis. The browser is the table and two phones are paddles.",
-      "description_i18n": {
-        "en": "Fast local multiplayer table tennis. The browser is the table and two phones are paddles.",
-        "vi": "Bóng bàn nhiều người. Trình duyệt là màn hình, hai điện thoại là tay vợt."
-      },
-      "author": "Game Library",
-      "minPlayers": 2,
-      "maxPlayers": 2,
-      "orientation": "landscape",
-      "accent": "#22d3ee",
-      "iconUrl": "/games/pingpong-2p/icon.svg",
-      "backgroundUrl": "/games/pingpong-2p/cover.svg",
-      "tags": [
-        "sports",
-        "multiplayer",
-        "2P"
-      ],
-      "hasTranslation": false,
-      "screenUrl": "/games/pingpong-2p/screen.html",
-      "controllerUrl": "/games/pingpong-2p/controller.html"
-    }
-  ]
+  "generatedAt": "2026-12-18T08:25:05.181Z",
+  "games": []
 }

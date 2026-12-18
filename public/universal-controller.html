@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>GameHub Universal Controller</title>
+  <style>
+    :root {
+      --bg-0: #0e1117;
+      --bg-1: #161b24;
+      --bg-2: #202736;
+      --bg-3: #2a3346;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-hi: rgba(255, 255, 255, 0.22);
+      --text-0: #ffffff;
+      --text-1: #d4dce8;
+      --text-2: #8b97ad;
+      --accent: #35c255;
+      --player-color: #35c255;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --purple: #8b5cf6;
+      --font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(255, 255, 255, 0.04), transparent 42%),
+        radial-gradient(circle at 80% 90%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 48%),
+        var(--bg-0);
+      color: var(--text-0);
+      font-family: var(--font);
+      touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Top Status & Master Bar ── */
+    .uc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: calc(40px + env(safe-area-inset-top, 0px));
+      padding: env(safe-area-inset-top, 0px) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+      background: rgba(13, 17, 24, 0.92);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .uc-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .uc-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .uc-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+      flex-shrink: 0;
+      transition: background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .uc-dot.live {
+      background: #35c255;
+      box-shadow: 0 0 8px rgba(53, 194, 85, 0.85);
+    }
+
+    .uc-dot.err {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+    }
+
+    .uc-player-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      background: var(--player-color);
+      color: #07110a;
+      box-shadow: 0 0 12px color-mix(in srgb, var(--player-color) 45%, transparent);
+      flex-shrink: 0;
+    }
+
+    .uc-game-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-0);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .uc-preset-pill {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+      flex-shrink: 0;
+    }
+
+    .uc-bar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hi);
+      background: var(--bg-2);
+      color: var(--text-0);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, background 0.14s ease;
+    }
+
+    .uc-bar-btn:active {
+      transform: scale(0.93);
+      background: var(--bg-3);
+    }
+
+    .uc-bar-btn.hidden {
+      display: none;
+    }
+
+    /* ── Main Controller Stage ── */
+    .uc-stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding:
+        10px
+        max(12px, env(safe-area-inset-right, 0px))
+        max(10px, env(safe-area-inset-bottom, 0px))
+        max(12px, env(safe-area-inset-left, 0px));
+      touch-action: none;
+      overflow: hidden;
+    }
+
+    /* Status / Disconnect Toast Banner */
+    .uc-toast {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      z-index: 30;
+      white-space: nowrap;
+    }
+
+    .uc-toast.visible {
+      opacity: 1;
+    }
+
+    .uc-toast.paused {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fef3c7;
+    }
+
+    /* ── Shared Gamepad Grid (D-Pad / Arcade / Joystick / Racing) ── */
+    .pad-shell {
+      width: 100%;
+      max-width: 820px;
+      height: 100%;
+      max-height: 460px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      justify-items: center;
+      gap: clamp(8px, 2vw, 22px);
+      touch-action: none;
+    }
+
+    .pad-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .meta-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .meta-btn {
+      min-width: 72px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hi);
+      background: linear-gradient(180deg, #273042 0%, #1b2230 100%);
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: var(--text-1);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.06s ease, box-shadow 0.08s ease, background 0.08s ease;
+    }
+
+    .meta-btn.active {
+      transform: translateY(2px) scale(0.95);
+      background: var(--accent);
+      color: #07110a;
+      border-color: transparent;
+      box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent);
+    }
+
+    .key-hint {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.34);
+      color: rgba(255, 255, 255, 0.72);
+      line-height: 1.25;
+      pointer-events: none;
+    }
+
+    .active .key-hint {
+      background: rgba(0, 0, 0, 0.25);
+      color: inherit;
+    }
+
+    /* ── Tactile Unified 8-Way D-Pad ── */
+    .dpad-zone {
+      position: relative;
+      width: clamp(146px, 34vmin, 224px);
+      height: clamp(146px, 34vmin, 224px);
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 45%, #1c2330 0%, #111620 80%);
+      border: 1.5px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 8px 20px rgba(0, 0, 0, 0.55), 0 10px 26px rgba(0, 0, 0, 0.38);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      padding: 10px;
+      gap: 4px;
+      touch-action: none;
+    }
+
+    .dpad-arm {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: linear-gradient(180deg, #323c50 0%, #232b3a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #f3f7ff;
+      font-size: clamp(15px, 3.6vmin, 22px);
+      font-weight: 900;
+      box-shadow: 0 5px 0 #131823, 0 8px 14px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      pointer-events: none;
+      transition: transform 0.05s ease, background 0.08s ease, box-shadow 0.06s ease;
+    }
+
+    .dpad-arm.up    { grid-column: 2; grid-row: 1; border-radius: 13px 13px 4px 4px; }
+    .dpad-arm.down  { grid-column: 2; grid-row: 3; border-radius: 4px 4px 13px 13px; }
+    .dpad-arm.left  { grid-column: 1; grid-row: 2; border-radius: 13px 4px 4px 13px; }
+    .dpad-arm.right { grid-column: 3; grid-row: 2; border-radius: 4px 13px 13px 4px; }
+
+    .dpad-hub {
+      grid-column: 2;
+      grid-row: 2;
+      border-radius: 8px;
+      background: radial-gradient(circle at 50% 45%, #242c3c, #1a202d);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+
+    .dpad-arm.active {
+      background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 75%, #000) 100%);
+      color: #06100a;
+      border-color: rgba(255, 255, 255, 0.45);
+      transform: translateY(2px) scale(0.97);
+      box-shadow: 0 2px 0 #0d121a, 0 0 18px color-mix(in srgb, var(--accent) 65%, transparent);
+    }
+
+    /* ── Tactile Action Buttons ── */
+    .ab-cluster {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(14px, 3vw, 28px);
+      transform: rotate(-14deg);
+    }
+
+    .diamond-cluster {
+      display: grid;
+      grid-template-columns: repeat(3, clamp(46px, 12vmin, 72px));
+      grid-template-rows: repeat(3, clamp(46px, 12vmin, 72px));
+      gap: 4px;
+      align-items: center;
+      justify-items: center;
+    }
+
+    .action-btn {
+      --btn-col: var(--accent);
+      width: clamp(68px, 18vmin, 100px);
+      height: clamp(68px, 18vmin, 100px);
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--btn-col) 92%, #fff 16%), var(--btn-col) 65%, color-mix(in srgb, var(--btn-col) 70%, #000) 100%);
+      box-shadow:
+        0 7px 0 color-mix(in srgb, var(--btn-col) 48%, #070a10),
+        0 12px 22px rgba(0, 0, 0, 0.5),
+        inset 0 2px 3px rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.08s ease;
+    }
+
+    .ab-cluster .action-btn {
+      transform: rotate(14deg);
+    }
+
+    .diamond-cluster .action-btn {
+      width: clamp(54px, 13.5vmin, 78px);
+      height: clamp(54px, 13.5vmin, 78px);
+    }
+
+    .diamond-pos-y { grid-column: 2; grid-row: 1; }
+    .diamond-pos-x { grid-column: 1; grid-row: 2; }
+    .diamond-pos-b { grid-column: 3; grid-row: 2; }
+    .diamond-pos-a { grid-column: 2; grid-row: 3; }
+
+    .action-btn .btn-label {
+      font-size: clamp(15px, 3.6vmin, 22px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .action-btn.active {
+      transform: translateY(4px) scale(0.93);
+      filter: brightness(1.2);
+      box-shadow:
+        0 2px 0 color-mix(in srgb, var(--btn-col) 48%, #070a10),
+        0 0 24px color-mix(in srgb, var(--btn-col) 75%, transparent),
+        inset 0 2px 4px rgba(255, 255, 255, 0.45);
+    }
+
+    .ab-cluster .action-btn.active {
+      transform: rotate(14deg) translateY(4px) scale(0.93);
+    }
+
+    /* ── Analog Virtual Joystick ── */
+    .stick-base {
+      position: relative;
+      width: clamp(148px, 34vmin, 224px);
+      height: clamp(148px, 34vmin, 224px);
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.05) 0%, rgba(16, 21, 32, 0.95) 68%),
+        #111622;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      box-shadow: inset 0 10px 26px rgba(0, 0, 0, 0.65), 0 10px 24px rgba(0, 0, 0, 0.35);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stick-ring {
+      position: absolute;
+      inset: 14%;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+    }
+
+    .stick-cross-h, .stick-cross-v {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.06);
+      pointer-events: none;
+    }
+    .stick-cross-h { width: 70%; height: 1px; }
+    .stick-cross-v { height: 70%; width: 1px; }
+
+    .stick-puck {
+      position: relative;
+      width: 42%;
+      height: 42%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #4b5a76 0%, #2a3448 65%, #1d2433 100%);
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.25);
+      pointer-events: none;
+      transform: translate3d(0, 0, 0);
+      transition: border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .stick-base.active .stick-puck {
+      border-color: var(--accent);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 65%, transparent), 0 6px 14px rgba(0, 0, 0, 0.6);
+    }
+
+    .stick-keys-legend {
+      position: absolute;
+      bottom: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-2);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* ── Racing Preset ── */
+    .racing-steer-zone {
+      width: 100%;
+      max-width: 280px;
+      height: clamp(132px, 32vmin, 210px);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      touch-action: none;
+    }
+
+    .steer-paddle {
+      border-radius: 22px;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      background: linear-gradient(180deg, #2b3549 0%, #1c2433 100%);
+      box-shadow: 0 7px 0 #10151f, 0 12px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      pointer-events: none;
+      transition: transform 0.05s ease, background 0.08s ease;
+    }
+
+    .steer-paddle .arrow {
+      font-size: clamp(26px, 6vmin, 40px);
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .steer-paddle.active {
+      transform: translateY(4px) scale(0.96);
+      background: linear-gradient(180deg, #0095ff 0%, #0066cc 100%);
+      border-color: rgba(255, 255, 255, 0.5);
+      box-shadow: 0 2px 0 #07284f, 0 0 22px rgba(0, 149, 255, 0.65);
+    }
+
+    .racing-pedals {
+      width: 100%;
+      max-width: 260px;
+      height: clamp(140px, 34vmin, 224px);
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 10px;
+      touch-action: none;
+    }
+
+    .pedal-btn {
+      --btn-col: #35c255;
+      border-radius: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      background: linear-gradient(180deg, color-mix(in srgb, var(--btn-col) 92%, #fff 10%), color-mix(in srgb, var(--btn-col) 76%, #000));
+      box-shadow: 0 7px 0 color-mix(in srgb, var(--btn-col) 44%, #070a10), 0 12px 20px rgba(0, 0, 0, 0.45);
+      color: #ffffff;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.08s ease;
+    }
+
+    .pedal-btn .btn-label {
+      font-size: clamp(13px, 3vmin, 17px);
+      letter-spacing: 0.04em;
+      pointer-events: none;
+    }
+
+    .pedal-btn.gas { grid-column: 2; grid-row: 1 / span 2; --btn-col: #22c55e; }
+    .pedal-btn.boost { grid-column: 1; grid-row: 1; --btn-col: #f59e0b; }
+    .pedal-btn.brake { grid-column: 1; grid-row: 2; --btn-col: #ef4444; }
+
+    .pedal-btn.active {
+      transform: translateY(4px) scale(0.95);
+      filter: brightness(1.18);
+      box-shadow: 0 2px 0 color-mix(in srgb, var(--btn-col) 44%, #070a10), 0 0 22px color-mix(in srgb, var(--btn-col) 70%, transparent);
+    }
+
+    /* ── Quiz Preset (2x2 Giant Cards) ── */
+    .quiz-shell {
+      width: 100%;
+      max-width: 740px;
+      height: 100%;
+      max-height: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      touch-action: none;
+    }
+
+    .quiz-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: clamp(10px, 2vw, 16px);
+    }
+
+    .quiz-card {
+      --btn-col: #ef4444;
+      border-radius: 20px;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: linear-gradient(155deg, color-mix(in srgb, var(--btn-col) 92%, #fff 12%), color-mix(in srgb, var(--btn-col) 76%, #000));
+      box-shadow: 0 7px 0 color-mix(in srgb, var(--btn-col) 45%, #070a10), 0 12px 24px rgba(0, 0, 0, 0.42);
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.05s ease, box-shadow 0.05s ease, filter 0.08s ease;
+    }
+
+    .quiz-card .quiz-shape {
+      font-size: clamp(22px, 5.5vmin, 34px);
+      line-height: 1;
+      opacity: 0.92;
+      pointer-events: none;
+    }
+
+    .quiz-card .btn-label {
+      font-size: clamp(20px, 5vmin, 30px);
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      pointer-events: none;
+    }
+
+    .quiz-card.active {
+      transform: translateY(4px) scale(0.96);
+      filter: brightness(1.22);
+      box-shadow: 0 2px 0 color-mix(in srgb, var(--btn-col) 45%, #070a10), 0 0 26px color-mix(in srgb, var(--btn-col) 75%, transparent);
+    }
+
+    /* ── Touchpad Preset ── */
+    .touchpad-shell {
+      width: 100%;
+      max-width: 720px;
+      height: 100%;
+      max-height: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      touch-action: none;
+    }
+
+    .touchpad-surface {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      border-radius: 22px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background:
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.03), transparent 70%),
+        linear-gradient(180deg, #1b2230 0%, #121722 100%);
+      box-shadow: inset 0 8px 24px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .touchpad-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-2);
+      pointer-events: none;
+      text-align: center;
+      padding: 0 12px;
+    }
+
+    .touchpad-cursor {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      background: color-mix(in srgb, var(--accent) 24%, transparent);
+      transform: translate(-50%, -50%) scale(0);
+      pointer-events: none;
+      transition: transform 0.1s ease;
+    }
+
+    .touchpad-surface.active .touchpad-cursor {
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .touchpad-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+      height: clamp(50px, 14vh, 68px);
+      flex-shrink: 0;
+    }
+
+    .tp-btn {
+      border-radius: 14px;
+      border: 1.5px solid var(--border-hi);
+      background: linear-gradient(180deg, #293346 0%, #1d2433 100%);
+      box-shadow: 0 5px 0 #101520;
+      color: var(--text-0);
+      font-size: 12.5px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.05s ease, background 0.08s ease;
+    }
+
+    .tp-btn.primary {
+      background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #000));
+      color: #061109;
+      border-color: transparent;
+    }
+
+    .tp-btn.active {
+      transform: translateY(3px) scale(0.96);
+      background: var(--accent);
+      color: #061109;
+      box-shadow: 0 1px 0 #101520, 0 0 16px color-mix(in srgb, var(--accent) 60%, transparent);
+    }
+
+    /* ── Portrait / Narrow Viewport Adaptation ── */
+    @media (max-width: 520px) and (orientation: portrait) {
+      .pad-shell {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+        max-height: none;
+        gap: 10px;
+      }
+      .pad-center {
+        grid-row: 1;
+        height: auto;
+      }
+      .meta-pills {
+        flex-direction: row;
+      }
+    }
+
+    @media (max-height: 280px) {
+      .uc-bar {
+        min-height: 32px;
+      }
+      .uc-preset-pill {
+        display: none;
+      }
+      .uc-stage {
+        padding: 4px 8px;
+      }
+      .key-hint {
+        font-size: 8.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="uc-bar">
+    <div class="uc-bar-left">
+      <span class="uc-dot" id="conn-dot" aria-hidden="true"></span>
+      <span class="uc-player-badge" id="player-badge">P1</span>
+      <span class="uc-game-title" id="game-title">Universal Controller</span>
+      <span class="uc-preset-pill" id="preset-pill">DPAD</span>
+    </div>
+    <div class="uc-bar-right">
+      <button class="uc-bar-btn hidden" id="btn-pause" type="button" title="Pause / Resume">⏸</button>
+      <button class="uc-bar-btn hidden" id="btn-lobby" type="button" title="Room Lobby">🏠</button>
+    </div>
+  </header>
+
+  <main class="uc-stage" id="stage">
+    <div class="uc-toast" id="toast" role="status" aria-live="polite"></div>
+    <div id="layout-root" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;"></div>
+  </main>
+
+  <script src="/game-client.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const VALID_PRESETS = new Set(["dpad", "arcade", "joystick", "racing", "quiz", "touchpad"]);
+      const PLAYER_COLORS = ["#35c255", "#0095ff", "#f59e0b", "#ec4899", "#a855f7", "#14b8a6", "#ef4444", "#84cc16"];
+
+      const GENERAL_PLAYER_KEYS = [
+        { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", a: "Space", b: "ShiftLeft", x: "KeyE", y: "KeyQ", c: "Digit3", d: "Digit4", start: "Enter", select: "Tab", boost: "Space", brake: "KeyS" },
+        { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", a: "Enter", b: "ShiftRight", x: "Slash", y: "Period", c: "KeyN", d: "KeyM", start: "Backspace", select: "Backslash", boost: "Enter", brake: "ArrowDown" },
+        { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL", a: "KeyU", b: "KeyO", x: "KeyY", y: "KeyH", c: "KeyP", d: "Semicolon", start: "Digit9", select: "Digit0", boost: "KeyU", brake: "KeyK" },
+        { up: "Numpad8", down: "Numpad5", left: "Numpad4", right: "Numpad6", a: "Numpad0", b: "NumpadDecimal", x: "Numpad7", y: "Numpad9", c: "Numpad1", d: "Numpad2", start: "NumpadEnter", select: "NumpadAdd", boost: "Numpad0", brake: "Numpad5" },
+      ];
+
+      const PRESET_PLAYER_OVERRIDES = {
+        quiz: [
+          { a: "Digit1", b: "Digit2", c: "Digit3", d: "Digit4", start: "Enter" },
+          { a: "Digit5", b: "Digit6", c: "Digit7", d: "Digit8", start: "Enter" },
+          { a: "KeyQ", b: "KeyW", c: "KeyE", d: "KeyR", start: "Enter" },
+          { a: "KeyU", b: "KeyI", c: "KeyO", d: "KeyP", start: "Enter" },
+        ],
+        racing: [
+          { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS", a: "KeyW", brake: "KeyS", boost: "Space", b: "KeyS", start: "Enter" },
+          { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown", a: "ArrowUp", brake: "ArrowDown", boost: "Enter", b: "ArrowDown", start: "NumpadEnter" },
+        ],
+      };
+
+      const SPECIAL_KEY_MAP = {
+        Space: { code: "Space", key: " ", label: "SPC" },
+        Enter: { code: "Enter", key: "Enter", label: "ENT" },
+        NumpadEnter: { code: "NumpadEnter", key: "Enter", label: "ENT" },
+        Escape: { code: "Escape", key: "Escape", label: "ESC" },
+        Tab: { code: "Tab", key: "Tab", label: "TAB" },
+        Backspace: { code: "Backspace", key: "Backspace", label: "BKSP" },
+        ArrowUp: { code: "ArrowUp", key: "ArrowUp", label: "↑" },
+        ArrowDown: { code: "ArrowDown", key: "ArrowDown", label: "↓" },
+        ArrowLeft: { code: "ArrowLeft", key: "ArrowLeft", label: "←" },
+        ArrowRight: { code: "ArrowRight", key: "ArrowRight", label: "→" },
+        ShiftLeft: { code: "ShiftLeft", key: "Shift", label: "L-SHF" },
+        ShiftRight: { code: "ShiftRight", key: "Shift", label: "R-SHF" },
+        ControlLeft: { code: "ControlLeft", key: "Control", label: "L-CTR" },
+        ControlRight: { code: "ControlRight", key: "Control", label: "R-CTR" },
+        AltLeft: { code: "AltLeft", key: "Alt", label: "ALT" },
+        AltRight: { code: "AltRight", key: "Alt", label: "ALT" },
+        Slash: { code: "Slash", key: "/", label: "/" },
+        Period: { code: "Period", key: ".", label: "." },
+        Comma: { code: "Comma", key: ",", label: "," },
+        Semicolon: { code: "Semicolon", key: ";", label: ";" },
+        Backslash: { code: "Backslash", key: "\\", label: "\\" },
+        NumpadDecimal: { code: "NumpadDecimal", key: ".", label: "NUM." },
+        NumpadAdd: { code: "NumpadAdd", key: "+", label: "NUM+" },
+      };
+
+      function parseKeySpec(raw) {
+        if (!raw) return null;
+        if (typeof raw === "object") {
+          const code = raw.code || raw.key || "";
+          const parsed = parseKeySpec(code);
+          if (!parsed) return null;
+          return {
+            code: raw.code || parsed.code,
+            key: raw.key || parsed.key,
+            label: parsed.label,
+          };
+        }
+        const s = raw === " " ? " " : String(raw).trim();
+        if (!s) return null;
+        if (s === " " || s.toLowerCase() === "space") return SPECIAL_KEY_MAP.Space;
+        if (SPECIAL_KEY_MAP[s]) return SPECIAL_KEY_MAP[s];
+        const keyM = /^Key([A-Z])$/.exec(s);
+        if (keyM) return { code: s, key: keyM[1].toLowerCase(), label: keyM[1] };
+        const digM = /^Digit([0-9])$/.exec(s);
+        if (digM) return { code: s, key: digM[1], label: digM[1] };
+        const numM = /^Numpad([0-9])$/.exec(s);
+        if (numM) return { code: s, key: numM[1], label: "N" + numM[1] };
+        if (/^[a-zA-Z]$/.test(s)) return { code: "Key" + s.toUpperCase(), key: s.toLowerCase(), label: s.toUpperCase() };
+        if (/^[0-9]$/.test(s)) return { code: "Digit" + s, key: s, label: s };
+        const low = s.toLowerCase();
+        if (low === "enter") return SPECIAL_KEY_MAP.Enter;
+        if (low === "arrowup" || low === "up") return SPECIAL_KEY_MAP.ArrowUp;
+        if (low === "arrowdown" || low === "down") return SPECIAL_KEY_MAP.ArrowDown;
+        if (low === "arrowleft" || low === "left") return SPECIAL_KEY_MAP.ArrowLeft;
+        if (low === "arrowright" || low === "right") return SPECIAL_KEY_MAP.ArrowRight;
+        if (low === "shift") return SPECIAL_KEY_MAP.ShiftLeft;
+        if (low === "escape" || low === "esc") return SPECIAL_KEY_MAP.Escape;
+        return { code: s, key: s, label: s.slice(0, 5).toUpperCase() };
+      }
+
+      // Parse URL query params
+      const params = new URLSearchParams(window.location.search);
+      const gameId = (params.get("game") || params.get("gameId") || "").trim();
+      const presetOverride = (params.get("preset") || "").trim().toLowerCase();
+      const langParam = (params.get("lang") || "").trim().toLowerCase();
+
+      function detectLang() {
+        if (langParam === "vi" || langParam === "en") return langParam;
+        try {
+          const saved = localStorage.getItem("gamehub_lang");
+          if (saved === "vi" || saved === "en") return saved;
+        } catch {}
+        return (navigator.language || "").toLowerCase().startsWith("vi") ? "vi" : "en";
+      }
+
+      const lang = detectLang();
+      const isVi = lang === "vi";
+
+      // DOM elements
+      const connDot = document.getElementById("conn-dot");
+      const playerBadge = document.getElementById("player-badge");
+      const gameTitleEl = document.getElementById("game-title");
+      const presetPillEl = document.getElementById("preset-pill");
+      const btnPause = document.getElementById("btn-pause");
+      const btnLobby = document.getElementById("btn-lobby");
+      const toastEl = document.getElementById("toast");
+      const layoutRoot = document.getElementById("layout-root");
+
+      // Runtime state
+      let connected = false;
+      let connState = "connecting"; // "connecting" | "live" | "lost"
+      let isPaused = false;
+      let devices = [];
+      let playerSlot = 0;
+      let isMaster = false;
+      let gameMeta = null;
+      let controllerConfig = {
+        preset: VALID_PRESETS.has(presetOverride) ? presetOverride : "dpad",
+        orientation: "landscape",
+        bridgeMode: "both",
+        buttons: null,
+        players: [],
+      };
+
+      // Multi-touch tracking state
+      const activeControlPointers = new Map(); // control -> Set<pointerId>
+      const dpadPointerDirs = new Map(); // pointerId -> Set<"up"|"down"|"left"|"right">
+      const racingPointerDirs = new Map(); // pointerId -> Set<"left"|"right">
+      let stickPointerId = null;
+      let stickLastSent = { x: 0, y: 0 };
+      let stickActive = false;
+      const touchpadPointers = new Map(); // pointerId -> { startX, startY, lastX, lastY, startAt, moved }
+
+      function getActivePreset() {
+        if (VALID_PRESETS.has(presetOverride)) return presetOverride;
+        const p = controllerConfig && controllerConfig.preset;
+        return VALID_PRESETS.has(p) ? p : "dpad";
+      }
+
+      function getPlayerKeyMap(slot) {
+        const preset = getActivePreset();
+        const idx = Math.max(0, Math.min(GENERAL_PLAYER_KEYS.length - 1, Number(slot) || 0));
+        const merged = Object.assign({}, GENERAL_PLAYER_KEYS[idx]);
+        const presetOverrides = PRESET_PLAYER_OVERRIDES[preset];
+        if (presetOverrides && presetOverrides[idx]) {
+          Object.assign(merged, presetOverrides[idx]);
+        }
+        const cfgPlayers = Array.isArray(controllerConfig && controllerConfig.players)
+          ? controllerConfig.players
+          : [];
+        if (cfgPlayers[slot] && typeof cfgPlayers[slot] === "object") {
+          for (const k of Object.keys(cfgPlayers[slot])) {
+            if (cfgPlayers[slot][k]) merged[k] = cfgPlayers[slot][k];
+          }
+        }
+        return merged;
+      }
+
+      function getButtonMeta(id, defaultLabel, defaultColor) {
+        const list = Array.isArray(controllerConfig && controllerConfig.buttons)
+          ? controllerConfig.buttons
+          : [];
+        const match = list.find((b) => b && String(b.id || "").toLowerCase() === id);
+        return {
+          id,
+          label: (match && match.label) ? String(match.label) : defaultLabel,
+          color: (match && /^#[0-9a-f]{3,8}$/i.test(String(match.color || ""))) ? match.color : defaultColor,
+        };
+      }
+
+      function getKeySpecForControl(control) {
+        const map = getPlayerKeyMap(playerSlot);
+        return parseKeySpec(map[control]);
+      }
+
+      function getKeyHintLabel(control) {
+        const spec = getKeySpecForControl(control);
+        return spec ? spec.label : "";
+      }
+
+      function showToast(text, mode) {
+        if (!text) {
+          toastEl.textContent = "";
+          toastEl.className = "uc-toast";
+          return;
+        }
+        toastEl.textContent = text;
+        toastEl.className = "uc-toast visible" + (mode === "paused" ? " paused" : "");
+      }
+
+      function computeMasterControllerId(devicesArr) {
+        let firstCtrl = undefined;
+        for (let i = 1; i < devicesArr.length; i++) {
+          if (!devicesArr[i]) continue;
+          if (devicesArr[i].premium) return i;
+          if (firstCtrl === undefined) firstCtrl = i;
+        }
+        return firstCtrl;
+      }
+
+      function computePlayerSlot(devicesArr, myId) {
+        if (!Array.isArray(devicesArr) || myId == null) return 0;
+        const activeIds = [];
+        for (let id = 1; id < devicesArr.length; id++) {
+          if (devicesArr[id]) activeIds.push(id);
+        }
+        const idx = activeIds.indexOf(Number(myId));
+        return idx >= 0 ? idx : 0;
+      }
+
+      // Initialize GameClient BEFORE calling ready()
+      const client = new GameClient({ role: "controller" });
+
+      function sendButtonInput(control, pressed) {
+        if (!connected) return;
+        const spec = getKeySpecForControl(control);
+        client.send(0, {
+          type: "universal_input",
+          kind: "btn",
+          control,
+          pressed: Boolean(pressed),
+          code: spec ? spec.code : undefined,
+          key: spec ? spec.key : undefined,
+          playerSlot,
+        });
+      }
+
+      function sendAxisInput(x, y) {
+        if (!connected) return;
+        const rx = Math.round(Math.max(-1, Math.min(1, x)) * 1000) / 1000;
+        const ry = Math.round(Math.max(-1, Math.min(1, y)) * 1000) / 1000;
+        if (rx === stickLastSent.x && ry === stickLastSent.y) return;
+        stickLastSent = { x: rx, y: ry };
+        client.send(0, {
+          type: "universal_input",
+          kind: "axis",
+          control: "stick",
+          axis: "left",
+          x: rx,
+          y: ry,
+          playerSlot,
+        });
+      }
+
+      function sendPointerInput(payload) {
+        if (!connected) return;
+        client.send(0, Object.assign({
+          type: "universal_input",
+          kind: "pointer",
+          playerSlot,
+        }, payload));
+      }
+
+      function setVisualActive(control, isActive) {
+        const els = layoutRoot.querySelectorAll('[data-ctrl="' + control + '"]');
+        for (let i = 0; i < els.length; i++) {
+          els[i].classList.toggle("active", Boolean(isActive));
+        }
+      }
+
+      function pressControlForPointer(control, pointerId, vibrateOnPress) {
+        let set = activeControlPointers.get(control);
+        if (!set) {
+          set = new Set();
+          activeControlPointers.set(control, set);
+        }
+        const wasEmpty = set.size === 0;
+        set.add(pointerId);
+        if (wasEmpty) {
+          setVisualActive(control, true);
+          if (vibrateOnPress !== false) {
+            try { client.vibrate(15); } catch {}
+          }
+          sendButtonInput(control, true);
+        }
+      }
+
+      function releaseControlForPointer(control, pointerId) {
+        const set = activeControlPointers.get(control);
+        if (!set || !set.has(pointerId)) return;
+        set.delete(pointerId);
+        if (set.size === 0) {
+          activeControlPointers.delete(control);
+          setVisualActive(control, false);
+          sendButtonInput(control, false);
+        }
+      }
+
+      function releaseAllControls() {
+        for (const control of Array.from(activeControlPointers.keys())) {
+          activeControlPointers.delete(control);
+          setVisualActive(control, false);
+          sendButtonInput(control, false);
+        }
+        dpadPointerDirs.clear();
+        racingPointerDirs.clear();
+
+        if (stickActive || stickPointerId !== null) {
+          stickPointerId = null;
+          stickActive = false;
+          const stickBase = layoutRoot.querySelector(".stick-base");
+          const stickPuck = layoutRoot.querySelector(".stick-puck");
+          if (stickBase) stickBase.classList.remove("active");
+          if (stickPuck) stickPuck.style.transform = "translate3d(0px, 0px, 0px)";
+          sendAxisInput(0, 0);
+        }
+
+        if (touchpadPointers.size > 0) {
+          touchpadPointers.clear();
+          const tpSurface = layoutRoot.querySelector(".touchpad-surface");
+          if (tpSurface) tpSurface.classList.remove("active");
+        }
+        const tpPressedBtns = layoutRoot.querySelectorAll(".tp-btn.active[data-ptr-btn]");
+        for (let i = 0; i < tpPressedBtns.length; i++) {
+          const btnEl = tpPressedBtns[i];
+          btnEl.classList.remove("active");
+          const ptrBtn = Number(btnEl.getAttribute("data-ptr-btn"));
+          sendPointerInput({
+            control: ptrBtn === 2 ? "right_click" : "left_click",
+            button: ptrBtn,
+            pressed: false,
+          });
+        }
+      }
+
+      function syncHeaderAndKeyHints() {
+        const color = PLAYER_COLORS[playerSlot % PLAYER_COLORS.length];
+        document.documentElement.style.setProperty("--player-color", color);
+        playerBadge.textContent = "P" + (playerSlot + 1);
+        const accent = (gameMeta && gameMeta.accent) || color;
+        document.documentElement.style.setProperty("--accent", accent);
+
+        const locName = gameMeta
+          ? ((gameMeta.name_i18n && gameMeta.name_i18n[lang]) || gameMeta.name || gameId || "Universal Controller")
+          : (gameId || "Universal Controller");
+        gameTitleEl.textContent = locName;
+        document.title = locName + " — Controller";
+
+        presetPillEl.textContent = getActivePreset().toUpperCase();
+
+        connDot.className = "uc-dot" + (connState === "live" ? " live" : (connState === "lost" ? " err" : ""));
+
+        btnPause.classList.toggle("hidden", !isMaster);
+        btnLobby.classList.toggle("hidden", !isMaster);
+        btnPause.textContent = isPaused ? "▶" : "⏸";
+
+        // Update all key hint badges in place
+        const hintEls = layoutRoot.querySelectorAll("[data-key-hint]");
+        for (let i = 0; i < hintEls.length; i++) {
+          const ctrl = hintEls[i].getAttribute("data-key-hint");
+          const label = getKeyHintLabel(ctrl);
+          hintEls[i].textContent = label;
+          hintEls[i].style.display = label ? "" : "none";
+        }
+        const stickLegend = layoutRoot.querySelector("[data-stick-legend]");
+        if (stickLegend) {
+          const u = getKeyHintLabel("up");
+          const l = getKeyHintLabel("left");
+          const d = getKeyHintLabel("down");
+          const r = getKeyHintLabel("right");
+          stickLegend.textContent = [u, l, d, r].filter(Boolean).join(" / ");
+        }
+      }
+
+      function syncPlayersFromDevices() {
+        const nextSlot = computePlayerSlot(devices, client.deviceId);
+        const masterId = computeMasterControllerId(devices);
+        const nextMaster = client.deviceId != null && Number(client.deviceId) === Number(masterId);
+        if (nextSlot !== playerSlot) {
+          releaseAllControls();
+          playerSlot = nextSlot;
+        }
+        isMaster = nextMaster;
+        syncHeaderAndKeyHints();
+      }
+
+      // Wire Master Pause & Lobby buttons
+      btnPause.addEventListener("click", () => {
+        if (!isMaster) return;
+        releaseAllControls();
+        try {
+          window.parent.postMessage({ hostCtrl: "toggle_pause" }, window.location.origin);
+        } catch {}
+      });
+
+      btnLobby.addEventListener("click", () => {
+        if (!isMaster) return;
+        releaseAllControls();
+        try {
+          window.parent.postMessage({ hostCtrl: "lobby" }, window.location.origin);
+        } catch {}
+      });
+
+      // ── DOM Builder Helpers for Presets ──
+      function makeKeyHintSpan(ctrl) {
+        const span = document.createElement("span");
+        span.className = "key-hint";
+        span.setAttribute("data-key-hint", ctrl);
+        span.textContent = getKeyHintLabel(ctrl);
+        if (!span.textContent) span.style.display = "none";
+        return span;
+      }
+
+      function bindPressButton(el, control) {
+        el.setAttribute("data-ctrl", control);
+        el.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          try { el.setPointerCapture(e.pointerId); } catch {}
+          pressControlForPointer(control, e.pointerId, true);
+        });
+        const onUp = (e) => {
+          e.preventDefault();
+          releaseControlForPointer(control, e.pointerId);
+        };
+        el.addEventListener("pointerup", onUp);
+        el.addEventListener("pointercancel", onUp);
+        el.addEventListener("lostpointercapture", onUp);
+        el.addEventListener("contextmenu", (e) => e.preventDefault());
+      }
+
+      function createMetaPills(includeSelect) {
+        const wrap = document.createElement("div");
+        wrap.className = "meta-pills";
+        if (includeSelect) {
+          const sel = document.createElement("button");
+          sel.type = "button";
+          sel.className = "meta-btn";
+          sel.innerHTML = "<span>SELECT</span>";
+          sel.appendChild(makeKeyHintSpan("select"));
+          bindPressButton(sel, "select");
+          wrap.appendChild(sel);
+        }
+        const st = document.createElement("button");
+        st.type = "button";
+        st.className = "meta-btn";
+        st.innerHTML = "<span>START</span>";
+        st.appendChild(makeKeyHintSpan("start"));
+        bindPressButton(st, "start");
+        wrap.appendChild(st);
+        return wrap;
+      }
+
+      function createActionButton(id, defaultLabel, defaultColor, extraClass) {
+        const meta = getButtonMeta(id, defaultLabel, defaultColor);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "action-btn" + (extraClass ? " " + extraClass : "");
+        btn.style.setProperty("--btn-col", meta.color);
+        const lbl = document.createElement("span");
+        lbl.className = "btn-label";
+        lbl.textContent = meta.label;
+        btn.appendChild(lbl);
+        btn.appendChild(makeKeyHintSpan(id));
+        bindPressButton(btn, id);
+        return btn;
+      }
+
+      // Unified 8-way slide-across D-Pad
+      function createDpadZone() {
+        const zone = document.createElement("div");
+        zone.className = "dpad-zone";
+        const arms = [
+          { dir: "up", icon: "▲" },
+          { dir: "left", icon: "◀" },
+          { dir: "right", icon: "▶" },
+          { dir: "down", icon: "▼" },
+        ];
+        arms.forEach(({ dir, icon }) => {
+          const arm = document.createElement("div");
+          arm.className = "dpad-arm " + dir;
+          arm.setAttribute("data-ctrl", dir);
+          const ic = document.createElement("span");
+          ic.textContent = icon;
+          arm.appendChild(ic);
+          arm.appendChild(makeKeyHintSpan(dir));
+          zone.appendChild(arm);
+        });
+        const hub = document.createElement("div");
+        hub.className = "dpad-hub";
+        zone.appendChild(hub);
+
+        function computeDirsFromPoint(clientX, clientY) {
+          const r = zone.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const dx = (clientX - cx) / (r.width / 2);
+          const dy = (clientY - cy) / (r.height / 2);
+          const dist = Math.hypot(dx, dy);
+          const dirs = new Set();
+          if (dist < 0.16) return dirs;
+          const dead = 0.28;
+          if (dx <= -dead) dirs.add("left");
+          if (dx >= dead) dirs.add("right");
+          if (dy <= -dead) dirs.add("up");
+          if (dy >= dead) dirs.add("down");
+          // If outside deadzone center but near axis boundary, pick dominant axis
+          if (dirs.size === 0) {
+            if (Math.abs(dx) >= Math.abs(dy)) dirs.add(dx < 0 ? "left" : "right");
+            else dirs.add(dy < 0 ? "up" : "down");
+          }
+          return dirs;
+        }
+
+        function updatePointer(pointerId, clientX, clientY, vibrateNew) {
+          const prev = dpadPointerDirs.get(pointerId) || new Set();
+          const next = computeDirsFromPoint(clientX, clientY);
+          dpadPointerDirs.set(pointerId, next);
+          for (const d of prev) {
+            if (!next.has(d)) releaseControlForPointer(d, pointerId);
+          }
+          for (const d of next) {
+            if (!prev.has(d)) pressControlForPointer(d, pointerId, vibrateNew);
+          }
+        }
+
+        function clearPointer(pointerId) {
+          const prev = dpadPointerDirs.get(pointerId);
+          if (!prev) return;
+          dpadPointerDirs.delete(pointerId);
+          for (const d of prev) {
+            releaseControlForPointer(d, pointerId);
+          }
+        }
+
+        zone.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          try { zone.setPointerCapture(e.pointerId); } catch {}
+          updatePointer(e.pointerId, e.clientX, e.clientY, true);
+        });
+        zone.addEventListener("pointermove", (e) => {
+          if (!dpadPointerDirs.has(e.pointerId)) return;
+          e.preventDefault();
+          updatePointer(e.pointerId, e.clientX, e.clientY, false);
+        });
+        const onEnd = (e) => {
+          if (!dpadPointerDirs.has(e.pointerId)) return;
+          e.preventDefault();
+          clearPointer(e.pointerId);
+        };
+        zone.addEventListener("pointerup", onEnd);
+        zone.addEventListener("pointercancel", onEnd);
+        zone.addEventListener("lostpointercapture", onEnd);
+        zone.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        return zone;
+      }
+
+      // Analog Virtual Thumbstick
+      function createJoystickZone() {
+        const base = document.createElement("div");
+        base.className = "stick-base";
+        const ring = document.createElement("div");
+        ring.className = "stick-ring";
+        const ch = document.createElement("div");
+        ch.className = "stick-cross-h";
+        const cv = document.createElement("div");
+        cv.className = "stick-cross-v";
+        const puck = document.createElement("div");
+        puck.className = "stick-puck";
+        const legend = document.createElement("div");
+        legend.className = "stick-keys-legend";
+        legend.setAttribute("data-stick-legend", "1");
+
+        base.appendChild(ring);
+        base.appendChild(ch);
+        base.appendChild(cv);
+        base.appendChild(puck);
+        base.appendChild(legend);
+
+        function updateStick(clientX, clientY) {
+          const r = base.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const maxR = Math.max(12, r.width * 0.34);
+          let dx = clientX - cx;
+          let dy = clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+          puck.style.transform = "translate3d(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px, 0px)";
+          const nx = dx / maxR;
+          const ny = dy / maxR;
+          sendAxisInput(Math.abs(nx) < 0.08 ? 0 : nx, Math.abs(ny) < 0.08 ? 0 : ny);
+        }
+
+        function resetStick() {
+          stickPointerId = null;
+          stickActive = false;
+          base.classList.remove("active");
+          puck.style.transform = "translate3d(0px, 0px, 0px)";
+          sendAxisInput(0, 0);
+        }
+
+        base.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          if (stickPointerId !== null) return;
+          stickPointerId = e.pointerId;
+          stickActive = true;
+          base.classList.add("active");
+          try { base.setPointerCapture(e.pointerId); } catch {}
+          try { client.vibrate(15); } catch {}
+          updateStick(e.clientX, e.clientY);
+        });
+        base.addEventListener("pointermove", (e) => {
+          if (e.pointerId !== stickPointerId) return;
+          e.preventDefault();
+          updateStick(e.clientX, e.clientY);
+        });
+        const onEnd = (e) => {
+          if (e.pointerId !== stickPointerId) return;
+          e.preventDefault();
+          resetStick();
+        };
+        base.addEventListener("pointerup", onEnd);
+        base.addEventListener("pointercancel", onEnd);
+        base.addEventListener("lostpointercapture", onEnd);
+        base.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        return base;
+      }
+
+      // Slide-capable Racing Steer Zone (Left / Right)
+      function createRacingSteerZone() {
+        const zone = document.createElement("div");
+        zone.className = "racing-steer-zone";
+
+        const leftPad = document.createElement("div");
+        leftPad.className = "steer-paddle";
+        leftPad.setAttribute("data-ctrl", "left");
+        leftPad.innerHTML = '<span class="arrow">◀</span><span style="font-size:12px;font-weight:800;letter-spacing:.06em;">' + (isVi ? "TRÁI" : "LEFT") + "</span>";
+        leftPad.appendChild(makeKeyHintSpan("left"));
+
+        const rightPad = document.createElement("div");
+        rightPad.className = "steer-paddle";
+        rightPad.setAttribute("data-ctrl", "right");
+        rightPad.innerHTML = '<span class="arrow">▶</span><span style="font-size:12px;font-weight:800;letter-spacing:.06em;">' + (isVi ? "PHẢI" : "RIGHT") + "</span>";
+        rightPad.appendChild(makeKeyHintSpan("right"));
+
+        zone.appendChild(leftPad);
+        zone.appendChild(rightPad);
+
+        function dirFromX(clientX) {
+          const r = zone.getBoundingClientRect();
+          const mid = r.left + r.width / 2;
+          return clientX < mid ? "left" : "right";
+        }
+
+        function updateSteer(pointerId, clientX, vibrateNew) {
+          const prev = racingPointerDirs.get(pointerId) || new Set();
+          const next = new Set([dirFromX(clientX)]);
+          racingPointerDirs.set(pointerId, next);
+          for (const d of prev) {
+            if (!next.has(d)) releaseControlForPointer(d, pointerId);
+          }
+          for (const d of next) {
+            if (!prev.has(d)) pressControlForPointer(d, pointerId, vibrateNew);
+          }
+        }
+
+        function clearSteer(pointerId) {
+          const prev = racingPointerDirs.get(pointerId);
+          if (!prev) return;
+          racingPointerDirs.delete(pointerId);
+          for (const d of prev) releaseControlForPointer(d, pointerId);
+        }
+
+        zone.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          try { zone.setPointerCapture(e.pointerId); } catch {}
+          updateSteer(e.pointerId, e.clientX, true);
+        });
+        zone.addEventListener("pointermove", (e) => {
+          if (!racingPointerDirs.has(e.pointerId)) return;
+          e.preventDefault();
+          updateSteer(e.pointerId, e.clientX, false);
+        });
+        const onEnd = (e) => {
+          if (!racingPointerDirs.has(e.pointerId)) return;
+          e.preventDefault();
+          clearSteer(e.pointerId);
+        };
+        zone.addEventListener("pointerup", onEnd);
+        zone.addEventListener("pointercancel", onEnd);
+        zone.addEventListener("lostpointercapture", onEnd);
+        zone.addEventListener("contextmenu", (e) => e.preventDefault());
+
+        return zone;
+      }
+
+      // ── Render Active Preset ──
+      function renderLayout() {
+        releaseAllControls();
+        layoutRoot.innerHTML = "";
+        const preset = getActivePreset();
+
+        if (preset === "dpad") {
+          const shell = document.createElement("div");
+          shell.className = "pad-shell";
+
+          shell.appendChild(createDpadZone());
+
+          const center = document.createElement("div");
+          center.className = "pad-center";
+          center.appendChild(createMetaPills(true));
+          shell.appendChild(center);
+
+          const right = document.createElement("div");
+          right.className = "ab-cluster";
+          right.appendChild(createActionButton("b", "B", "#ef4444"));
+          right.appendChild(createActionButton("a", "A", "#22c55e"));
+          shell.appendChild(right);
+
+          layoutRoot.appendChild(shell);
+        } else if (preset === "arcade") {
+          const shell = document.createElement("div");
+          shell.className = "pad-shell";
+
+          shell.appendChild(createDpadZone());
+
+          const center = document.createElement("div");
+          center.className = "pad-center";
+          center.appendChild(createMetaPills(true));
+          shell.appendChild(center);
+
+          const right = document.createElement("div");
+          right.className = "diamond-cluster";
+          right.appendChild(createActionButton("y", "Y", "#f59e0b", "diamond-pos-y"));
+          right.appendChild(createActionButton("x", "X", "#3b82f6", "diamond-pos-x"));
+          right.appendChild(createActionButton("b", "B", "#ef4444", "diamond-pos-b"));
+          right.appendChild(createActionButton("a", "A", "#22c55e", "diamond-pos-a"));
+          shell.appendChild(right);
+
+          layoutRoot.appendChild(shell);
+        } else if (preset === "joystick") {
+          const shell = document.createElement("div");
+          shell.className = "pad-shell";
+
+          shell.appendChild(createJoystickZone());
+
+          const center = document.createElement("div");
+          center.className = "pad-center";
+          center.appendChild(createMetaPills(true));
+          shell.appendChild(center);
+
+          const right = document.createElement("div");
+          right.className = "diamond-cluster";
+          right.appendChild(createActionButton("y", "Y", "#f59e0b", "diamond-pos-y"));
+          right.appendChild(createActionButton("x", "X", "#3b82f6", "diamond-pos-x"));
+          right.appendChild(createActionButton("b", "B", "#ef4444", "diamond-pos-b"));
+          right.appendChild(createActionButton("a", "A", "#22c55e", "diamond-pos-a"));
+          shell.appendChild(right);
+
+          layoutRoot.appendChild(shell);
+        } else if (preset === "racing") {
+          const shell = document.createElement("div");
+          shell.className = "pad-shell";
+
+          shell.appendChild(createRacingSteerZone());
+
+          const center = document.createElement("div");
+          center.className = "pad-center";
+          center.appendChild(createMetaPills(false));
+          shell.appendChild(center);
+
+          const pedals = document.createElement("div");
+          pedals.className = "racing-pedals";
+
+          const boostMeta = getButtonMeta("boost", isVi ? "NITRO" : "BOOST", "#f59e0b");
+          const boostBtn = document.createElement("button");
+          boostBtn.type = "button";
+          boostBtn.className = "pedal-btn boost";
+          boostBtn.style.setProperty("--btn-col", boostMeta.color);
+          const boostLbl = document.createElement("span");
+          boostLbl.className = "btn-label";
+          boostLbl.textContent = "⚡ " + boostMeta.label;
+          boostBtn.appendChild(boostLbl);
+          boostBtn.appendChild(makeKeyHintSpan("boost"));
+          bindPressButton(boostBtn, "boost");
+
+          const brakeMeta = getButtonMeta("brake", isVi ? "PHANH" : "BRAKE", "#ef4444");
+          const brakeBtn = document.createElement("button");
+          brakeBtn.type = "button";
+          brakeBtn.className = "pedal-btn brake";
+          brakeBtn.style.setProperty("--btn-col", brakeMeta.color);
+          const brakeLbl = document.createElement("span");
+          brakeLbl.className = "btn-label";
+          brakeLbl.textContent = "■ " + brakeMeta.label;
+          brakeBtn.appendChild(brakeLbl);
+          brakeBtn.appendChild(makeKeyHintSpan("brake"));
+          bindPressButton(brakeBtn, "brake");
+
+          const gasMeta = getButtonMeta("a", isVi ? "GA" : "GAS", "#22c55e");
+          const gasBtn = document.createElement("button");
+          gasBtn.type = "button";
+          gasBtn.className = "pedal-btn gas";
+          gasBtn.style.setProperty("--btn-col", gasMeta.color);
+          const gasLbl = document.createElement("span");
+          gasLbl.className = "btn-label";
+          gasLbl.textContent = "▲ " + gasMeta.label;
+          gasBtn.appendChild(gasLbl);
+          gasBtn.appendChild(makeKeyHintSpan("a"));
+          bindPressButton(gasBtn, "a");
+
+          pedals.appendChild(boostBtn);
+          pedals.appendChild(brakeBtn);
+          pedals.appendChild(gasBtn);
+          shell.appendChild(pedals);
+
+          layoutRoot.appendChild(shell);
+        } else if (preset === "quiz") {
+          const shell = document.createElement("div");
+          shell.className = "quiz-shell";
+          const grid = document.createElement("div");
+          grid.className = "quiz-grid";
+
+          const quizDefs = [
+            { id: "a", label: "A", shape: "▲", color: "#ef4444" },
+            { id: "b", label: "B", shape: "◆", color: "#3b82f6" },
+            { id: "c", label: "C", shape: "●", color: "#f59e0b" },
+            { id: "d", label: "D", shape: "■", color: "#22c55e" },
+          ];
+          quizDefs.forEach((item) => {
+            const meta = getButtonMeta(item.id, item.label, item.color);
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "quiz-card";
+            card.style.setProperty("--btn-col", meta.color);
+            card.innerHTML =
+              '<span class="quiz-shape">' + item.shape + "</span>" +
+              '<span class="btn-label"></span>';
+            card.querySelector(".btn-label").textContent = meta.label;
+            card.appendChild(makeKeyHintSpan(item.id));
+            bindPressButton(card, item.id);
+            grid.appendChild(card);
+          });
+
+          shell.appendChild(grid);
+          layoutRoot.appendChild(shell);
+        } else if (preset === "touchpad") {
+          const shell = document.createElement("div");
+          shell.className = "touchpad-shell";
+
+          const surface = document.createElement("div");
+          surface.className = "touchpad-surface";
+          const hint = document.createElement("div");
+          hint.className = "touchpad-hint";
+          hint.textContent = isVi
+            ? "Lướt để di chuyển con trỏ · Chạm nhẹ để Click"
+            : "Slide to move cursor · Tap to click";
+          const cursorDot = document.createElement("div");
+          cursorDot.className = "touchpad-cursor";
+          surface.appendChild(hint);
+          surface.appendChild(cursorDot);
+
+          surface.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            try { surface.setPointerCapture(e.pointerId); } catch {}
+            const r = surface.getBoundingClientRect();
+            const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+            const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+            touchpadPointers.set(e.pointerId, {
+              startX: e.clientX,
+              startY: e.clientY,
+              lastX: e.clientX,
+              lastY: e.clientY,
+              startAt: Date.now(),
+              moved: 0,
+            });
+            surface.classList.add("active");
+            cursorDot.style.left = (nx * 100) + "%";
+            cursorDot.style.top = (ny * 100) + "%";
+          });
+
+          surface.addEventListener("pointermove", (e) => {
+            const st = touchpadPointers.get(e.pointerId);
+            if (!st) return;
+            e.preventDefault();
+            const dx = (e.clientX - st.lastX) * 1.6;
+            const dy = (e.clientY - st.lastY) * 1.6;
+            st.moved += Math.hypot(e.clientX - st.lastX, e.clientY - st.lastY);
+            st.lastX = e.clientX;
+            st.lastY = e.clientY;
+            const r = surface.getBoundingClientRect();
+            const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+            const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+            cursorDot.style.left = (nx * 100) + "%";
+            cursorDot.style.top = (ny * 100) + "%";
+            if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
+              sendPointerInput({
+                control: "move",
+                dx: Math.round(dx * 10) / 10,
+                dy: Math.round(dy * 10) / 10,
+                x: Math.round(nx * 1000) / 1000,
+                y: Math.round(ny * 1000) / 1000,
+              });
+            }
+          });
+
+          const onSurfaceEnd = (e) => {
+            const st = touchpadPointers.get(e.pointerId);
+            if (!st) return;
+            e.preventDefault();
+            touchpadPointers.delete(e.pointerId);
+            if (touchpadPointers.size === 0) surface.classList.remove("active");
+            if (e.type === "pointerup" && st.moved < 10 && Date.now() - st.startAt < 240) {
+              const r = surface.getBoundingClientRect();
+              const nx = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+              const ny = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+              try { client.vibrate(15); } catch {}
+              sendPointerInput({
+                control: "tap",
+                click: true,
+                x: Math.round(nx * 1000) / 1000,
+                y: Math.round(ny * 1000) / 1000,
+              });
+            }
+          };
+          surface.addEventListener("pointerup", onSurfaceEnd);
+          surface.addEventListener("pointercancel", onSurfaceEnd);
+          surface.addEventListener("lostpointercapture", onSurfaceEnd);
+          surface.addEventListener("contextmenu", (e) => e.preventDefault());
+
+          const btnRow = document.createElement("div");
+          btnRow.className = "touchpad-buttons";
+
+          function makePtrBtn(label, buttonIndex) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "tp-btn";
+            b.setAttribute("data-ptr-btn", String(buttonIndex));
+            b.textContent = label;
+            const activePtrs = new Set();
+            b.addEventListener("pointerdown", (e) => {
+              e.preventDefault();
+              try { b.setPointerCapture(e.pointerId); } catch {}
+              const wasEmpty = activePtrs.size === 0;
+              activePtrs.add(e.pointerId);
+              if (wasEmpty) {
+                b.classList.add("active");
+                try { client.vibrate(15); } catch {}
+                sendPointerInput({
+                  control: buttonIndex === 2 ? "right_click" : "left_click",
+                  button: buttonIndex,
+                  pressed: true,
+                });
+              }
+            });
+            const endBtn = (e) => {
+              if (!activePtrs.has(e.pointerId)) return;
+              e.preventDefault();
+              activePtrs.delete(e.pointerId);
+              if (activePtrs.size === 0) {
+                b.classList.remove("active");
+                sendPointerInput({
+                  control: buttonIndex === 2 ? "right_click" : "left_click",
+                  button: buttonIndex,
+                  pressed: false,
+                });
+              }
+            };
+            b.addEventListener("pointerup", endBtn);
+            b.addEventListener("pointercancel", endBtn);
+            b.addEventListener("lostpointercapture", endBtn);
+            b.addEventListener("contextmenu", (e) => e.preventDefault());
+            return b;
+          }
+
+          btnRow.appendChild(makePtrBtn(isVi ? "CHUỘT TRÁI" : "LEFT CLICK", 0));
+          btnRow.appendChild(makePtrBtn(isVi ? "CHUỘT PHẢI" : "RIGHT CLICK", 2));
+
+          const actBtn = document.createElement("button");
+          actBtn.type = "button";
+          actBtn.className = "tp-btn primary";
+          const actMeta = getButtonMeta("a", isVi ? "HÀNH ĐỘNG" : "ACTION", "#22c55e");
+          actBtn.innerHTML = "<span></span>";
+          actBtn.querySelector("span").textContent = actMeta.label;
+          actBtn.appendChild(makeKeyHintSpan("a"));
+          bindPressButton(actBtn, "a");
+          btnRow.appendChild(actBtn);
+
+          shell.appendChild(surface);
+          shell.appendChild(btnRow);
+          layoutRoot.appendChild(shell);
+        }
+
+        syncHeaderAndKeyHints();
+      }
+
+      // ── Register GameClient Listeners BEFORE client.ready() ──
+      client.on("ready", (msg) => {
+        connected = true;
+        connState = "live";
+        devices = Array.isArray(msg && msg.devices) ? msg.devices.slice() : [];
+        if (isPaused) {
+          showToast(isVi ? "⏸ Trò chơi đang tạm dừng" : "⏸ Game Paused", "paused");
+        } else {
+          showToast("");
+        }
+        syncPlayersFromDevices();
+      });
+
+      client.on("update", (msg) => {
+        if (!msg) return;
+        const devId = Number(msg.device_id);
+        if (Number.isFinite(devId) && devId >= 0) {
+          devices[devId] = msg.device_data || null;
+        }
+        if (
+          msg.device_data == null &&
+          client.deviceId != null &&
+          Number.isFinite(devId) &&
+          devId === Number(client.deviceId)
+        ) {
+          connected = false;
+          connState = "lost";
+          releaseAllControls();
+          showToast(isVi ? "Đã ngắt kết nối khỏi phòng" : "Disconnected from room");
+          syncHeaderAndKeyHints();
+          return;
+        }
+        syncPlayersFromDevices();
+      });
+
+      client.on("connection_lost", (msg) => {
+        const hasSpecificId = msg && msg.device_id !== undefined && msg.device_id !== null;
+        if (hasSpecificId) {
+          const lostId = Number(msg.device_id);
+          const isScreen = lostId === 0;
+          const isSelf = client.deviceId != null && lostId === Number(client.deviceId);
+          if (!isScreen && !isSelf) {
+            if (Number.isFinite(lostId) && lostId > 0) {
+              devices[lostId] = null;
+              syncPlayersFromDevices();
+            }
+            return;
+          }
+        }
+        connected = false;
+        connState = "lost";
+        releaseAllControls();
+        showToast(isVi ? "Mất kết nối máy chủ" : "Connection lost");
+        syncHeaderAndKeyHints();
+      });
+
+      client.on("pause", () => {
+        isPaused = true;
+        releaseAllControls();
+        showToast(isVi ? "⏸ Trò chơi đang tạm dừng" : "⏸ Game Paused", "paused");
+        syncHeaderAndKeyHints();
+      });
+
+      client.on("resume", () => {
+        isPaused = false;
+        if (connected) showToast("");
+        syncHeaderAndKeyHints();
+      });
+
+      // Anti-stuck-key lifecycle safeguards
+      window.addEventListener("blur", releaseAllControls);
+      window.addEventListener("pagehide", releaseAllControls);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) releaseAllControls();
+      });
+
+      // Render immediately with defaults and handshake right away
+      renderLayout();
+      client.ready({ location: "controller" });
+
+      // Load game config from /api/games/:id
+      async function loadGameConfig() {
+        if (!gameId) return;
+        try {
+          const res = await fetch("/api/games/" + encodeURIComponent(gameId), { cache: "no-store" });
+          if (!res.ok) return;
+          const payload = await res.json();
+          const game = payload && payload.game ? payload.game : payload;
+          if (!game || typeof game !== "object") return;
+          gameMeta = game;
+          if (game.controllerConfig && typeof game.controllerConfig === "object") {
+            controllerConfig = Object.assign({}, controllerConfig, game.controllerConfig);
+          }
+          const desiredOrient =
+            (game.controllerConfig && game.controllerConfig.orientation) ||
+            game.orientation ||
+            "landscape";
+          if (desiredOrient === "landscape" || desiredOrient === "portrait") {
+            client.set("orientation", desiredOrient);
+          }
+          renderLayout();
+        } catch (err) {
+          console.warn("Universal Controller: failed to load /api/games/" + gameId, err);
+        }
+      }
+
+      loadGameConfig();
+    })();
+  </script>
+</body>
+</html>

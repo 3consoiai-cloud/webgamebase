@@ -1,5 +1,5 @@
 {
-  "name": "gamehub-cloudflare-worker",
+  "name": "3consoi",
   "version": "1.0.0",
   "private": true,
   "description": "Self-hosted Cloudflare Workers + SQLite Durable Objects platform for HTML5/Unity WebGL browser games",
@@ -11,8 +11,11 @@
     "dev:local": "npm run link:games && node scripts/build-games-manifest.mjs --include-local && wrangler dev",
     "predev": "npm run build:games",
     "dev": "wrangler dev",
-    "predeploy": "npm run build:games",
-    "deploy": "wrangler deploy",
+    "dev:all": "npm run build:games && wrangler dev -c wrangler.jsonc --var WORKER_ROLE:all --var ENABLE_SIMULATOR:true",
+    "dev:admin": "wrangler dev -c wrangler.admin.jsonc",
+    "deploy:game": "npm run unlink:games && npm run build:games && wrangler deploy -c wrangler.jsonc",
+    "deploy:admin": "npm run unlink:games && npm run build:games && wrangler deploy -c wrangler.admin.jsonc",
+    "deploy": "npm run deploy:game && npm run deploy:admin",
     "test:e2e": "node test-e2e.cjs"
   },
   "devDependencies": {

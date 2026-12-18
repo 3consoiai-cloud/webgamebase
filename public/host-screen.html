@@ -205,6 +205,46 @@
       box-shadow: 0 2px 10px rgba(126, 211, 33, 0.35), inset 0 0 0 2px rgba(255, 255, 255, 0.32);
     }
 
+    .lobby-player-pill.reconnecting {
+      gap: 4px;
+      padding: 2px 7px 2px 2px;
+      border-radius: 999px;
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .lobby-player-pill.reconnecting .topbar-avatar {
+      opacity: 0.72;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.75);
+    }
+
+    .lobby-player-pill .peer-reconn-dot {
+      position: absolute;
+      left: 21px;
+      bottom: 0;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #fbbf24;
+      border: 1.5px solid #151921;
+      box-shadow: 0 0 6px rgba(251, 191, 36, 0.9);
+      animation: screenConnPulse 1.2s ease-in-out infinite;
+    }
+
+    body.is-embed .lobby-player-pill .peer-reconn-dot {
+      left: 16px;
+      width: 8px;
+      height: 8px;
+    }
+
+    .lobby-player-pill .peer-reconn-text {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #fde68a;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
     body.is-embed .topbar-avatar {
       width: 24px;
       height: 24px;
@@ -732,6 +772,29 @@
     .ac-green-link {
       color: #46e069;
       font-weight: 700;
+    }
+
+    .preselected-game-pill {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(53, 194, 85, 0.14);
+      border: 1px solid rgba(53, 194, 85, 0.42);
+      color: #bbf7d0;
+      font-size: 13.5px;
+      font-weight: 700;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    body.is-embed .preselected-game-pill {
+      font-size: 11.5px;
+      padding: 4px 10px;
     }
 
     /* Iconic Blue-Bordered Black Code Pill (screen.jpg 1:1) */
@@ -1879,6 +1942,54 @@
         padding: 10px 20px 14px;
       }
     }
+
+    /* Non-blocking Screen Reconnecting status banner (never interferes with #game-frame) */
+    .screen-conn-banner {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 46;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #fef3c7;
+      background: rgba(20, 18, 12, 0.9);
+      border: 1.5px solid rgba(251, 191, 36, 0.65);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      white-space: nowrap;
+    }
+    .screen-conn-banner.visible { display: inline-flex; }
+    .screen-conn-banner.err {
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.65);
+      background: rgba(28, 12, 14, 0.92);
+    }
+    .screen-conn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fbbf24;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+      flex-shrink: 0;
+      animation: screenConnPulse 1.2s ease-in-out infinite;
+    }
+    .screen-conn-banner.err .screen-conn-dot {
+      background: #ef4444;
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.85);
+      animation: none;
+    }
+    @keyframes screenConnPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
   </style>
 </head>
 <body class="state-empty">
@@ -1967,7 +2078,11 @@
   </div>
 
   <div class="stage" id="stage">
-    <iframe id="game-frame" allow="autoplay; fullscreen; microphone"></iframe>
+    <iframe id="game-frame" allow="autoplay; fullscreen; microphone; gamepad; screen-wake-lock"></iframe>
+    <div class="screen-conn-banner" id="screen-conn-banner" role="status" aria-live="polite">
+      <span class="screen-conn-dot" aria-hidden="true"></span>
+      <span id="screen-conn-banner-text"></span>
+    </div>
 
     <!-- Compact QR Pairing Popover ("Add more phones") -->
     <div class="qr-popover" id="qr-popover" aria-label="Phone QR Code Pairing">
@@ -2136,6 +2251,7 @@
         <div class="lobby-pane-right">
           <h2 id="lobby-heading">Connect your phones as controllers</h2>
           <p id="lobby-sub"></p>
+          <div class="preselected-game-pill" id="preselected-game-pill"></div>
 
           <div class="ac-code-box" aria-label="Room Code">
             <svg class="ticket-icon-lg" viewBox="0 0 24 24" aria-hidden="true">
@@ -2314,6 +2430,8 @@
     const isKiosk = params.get("kiosk") === "1";
     const kioskVenue = (params.get("venue") || "").trim().slice(0, 36);
     const kioskWifi = (params.get("wifi") || "").trim().slice(0, 48);
+    const preselectedGameId = (params.get("game") || "").trim();
+    let appliedPreselectedFocus = false;
 
     if (isEmbed) {
       document.body.classList.add("is-embed");
@@ -2339,9 +2457,12 @@
     const lobbyPlayersList = document.getElementById("lobby-players-list");
     const gameSelect = document.getElementById("game-select");
     const gameFrame = document.getElementById("game-frame");
+    const screenConnBanner = document.getElementById("screen-conn-banner");
+    const screenConnBannerText = document.getElementById("screen-conn-banner-text");
     const lobbyOverlay = document.getElementById("lobby-overlay");
     const lobbyHeading = document.getElementById("lobby-heading");
     const lobbySub = document.getElementById("lobby-sub");
+    const preselectedGamePill = document.getElementById("preselected-game-pill");
     const acQrCaption = document.getElementById("ac-qr-caption");
     const lobbyError = document.getElementById("lobby-error");
     const storeToast = document.getElementById("store-toast");
@@ -2405,9 +2526,27 @@
       }, { passive: false });
     }
 
+    const SCREEN_SESSION_KEY = "cf_gamehub_screen_session_id";
+    const HEARTBEAT_INTERVAL_MS = 12000;
+    const HEARTBEAT_TIMEOUT_MS = 30000;
+    const RECONNECT_BASE_MS = 600;
+    const RECONNECT_MAX_MS = 5000;
+    const RECONNECT_WINDOW_MS = 90000;
+
     let ws = null;
     let heartbeatTimer = null;
     let lastPongAt = 0;
+    let pendingPongSince = 0;
+    let lastHeartbeatTickAt = 0;
+    let reconnectTimer = null;
+    let reconnectStartedAt = 0;
+    let reconnectAttempt = 0;
+    let isReconnecting = false;
+    let hasCreatedRoom = false;
+    let supersededByOtherTab = false;
+    let lastScreenReadyPayload = null;
+    let wakeLockSentinel = null;
+    const reconnectingPeers = new Set();
     let reloadFallbackTimer = null;
     let unloadGraceTimer = null;
     let lobbyErrorTimer = null;
@@ -2416,8 +2555,10 @@
     let rawCode = null;
     let joinUrl = "";
     let currentGame = null;
+    let currentGameOrigin = null;
     let currentHash = "";
     let availableGames = [];
+    const CROSS_ORIGIN_SANDBOX = "allow-scripts allow-same-origin allow-pointer-lock allow-forms";
     let devices = [];
     let isPaused = false;
     let serverTimeOffset = 0;
@@ -2653,6 +2794,76 @@
       return uid;
     }
 
+    function getOrCreateScreenSessionId() {
+      try {
+        let sid = sessionStorage.getItem(SCREEN_SESSION_KEY);
+        if (!sid) {
+          sid = "ss-" + Math.random().toString(36).slice(2, 10) + "-" + Date.now().toString(36);
+          sessionStorage.setItem(SCREEN_SESSION_KEY, sid);
+        }
+        return sid;
+      } catch {
+        return "ss-" + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    function updateScreenConnBanner() {
+      if (!screenConnBanner || !screenConnBannerText) return;
+      const isVi = i18n.getLang() === "vi";
+      if (supersededByOtherTab) {
+        screenConnBanner.classList.add("visible", "err");
+        screenConnBannerText.textContent = isVi
+          ? "Phòng này đã được mở ở màn hình khác."
+          : "This room was opened on another screen.";
+        return;
+      }
+      screenConnBanner.classList.remove("err");
+      if (isReconnecting) {
+        screenConnBannerText.textContent = isVi ? "Đang kết nối lại…" : "Reconnecting…";
+        screenConnBanner.classList.add("visible");
+        return;
+      }
+      screenConnBanner.classList.remove("visible");
+      screenConnBannerText.textContent = "";
+    }
+
+    async function requestWakeLock() {
+      if (supersededByOtherTab || !hasCreatedRoom) return;
+      if (document.visibilityState !== "visible") return;
+      if (!navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return;
+      try {
+        const sentinel = await navigator.wakeLock.request("screen");
+        if (supersededByOtherTab) {
+          try { sentinel.release().catch(() => {}); } catch {}
+          return;
+        }
+        wakeLockSentinel = sentinel;
+        sentinel.addEventListener("release", () => {
+          if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+        });
+      } catch {
+        // Unsupported or requires user gesture; retried on interaction/visibilitychange
+      }
+    }
+
+    function releaseWakeLock() {
+      if (!wakeLockSentinel) return;
+      const sentinel = wakeLockSentinel;
+      wakeLockSentinel = null;
+      try { sentinel.release().catch(() => {}); } catch {}
+    }
+
+    function onScreenUserGestureForWakeLock() {
+      if (hasCreatedRoom && !supersededByOtherTab && document.visibilityState === "visible") {
+        if (!wakeLockSentinel || wakeLockSentinel.released) {
+          requestWakeLock();
+        }
+      }
+    }
+    window.addEventListener("pointerdown", onScreenUserGestureForWakeLock, { passive: true });
+    window.addEventListener("keydown", onScreenUserGestureForWakeLock, { passive: true });
+
     function normalizeDeviceForFrame(dev) {
       if (!dev) return undefined;
       const copy = { ...dev };
@@ -2667,9 +2878,84 @@
       return arr.map((d) => (d ? normalizeDeviceForFrame(d) : undefined));
     }
 
+    function isRoomPlayableGame(g) {
+      return Boolean(g && i18n.supportsControllerPlay(g) && g.screenUrl && g.controllerUrl);
+    }
+
+    function filterRoomGames(list) {
+      return Array.isArray(list) ? list.filter(isRoomPlayableGame) : [];
+    }
+
+    function findGameById(id) {
+      if (!id) return null;
+      return availableGames.find((g) => g && g.id === id) || null;
+    }
+
+    function resolveGameFrameUrl(game, role = "screen", hash = "") {
+      const id = typeof game === "string" ? game : (game && game.id ? String(game.id) : "");
+      const fallbackPath = role === "controller"
+        ? `/games/${encodeURIComponent(id)}/controller.html`
+        : `/games/${encodeURIComponent(id)}/screen.html`;
+      const rawUrl = (game && typeof game === "object"
+        ? (role === "controller" ? game.controllerUrl : game.screenUrl)
+        : "") || fallbackPath;
+
+      let parsed;
+      try {
+        parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          parsed = new URL(fallbackPath, window.location.origin);
+        }
+      } catch {
+        parsed = new URL(fallbackPath, window.location.origin);
+      }
+
+      if (parsed.origin !== window.location.origin) {
+        parsed.searchParams.set("hubOrigin", window.location.origin);
+        if (id) parsed.searchParams.set("gameId", id);
+      }
+
+      if (hash) {
+        parsed.hash = hash.startsWith("#") ? hash : `#${hash}`;
+      }
+
+      return parsed.origin === window.location.origin
+        ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+        : parsed.toString();
+    }
+
+    function applyFrameSandbox(frameEl, targetOrigin) {
+      if (!frameEl) return;
+      if (targetOrigin && targetOrigin !== window.location.origin) {
+        frameEl.setAttribute("sandbox", CROSS_ORIGIN_SANDBOX);
+      } else {
+        frameEl.removeAttribute("sandbox");
+      }
+    }
+
+    function setGameFrameUrl(resolvedUrl) {
+      if (!resolvedUrl || resolvedUrl === "about:blank") {
+        currentGameOrigin = null;
+        applyFrameSandbox(gameFrame, null);
+        gameFrame.src = "about:blank";
+        return;
+      }
+      let nextOrigin = window.location.origin;
+      try {
+        nextOrigin = new URL(resolvedUrl, window.location.origin).origin;
+      } catch {
+        nextOrigin = window.location.origin;
+      }
+      currentGameOrigin = nextOrigin;
+      applyFrameSandbox(gameFrame, currentGameOrigin);
+      gameFrame.src = resolvedUrl;
+    }
+
     function postToGame(payload) {
       if (gameFrame && gameFrame.contentWindow) {
-        gameFrame.contentWindow.postMessage(payload, "*");
+        try {
+          gameFrame.contentWindow.postMessage(payload, currentGameOrigin || window.location.origin);
+        } catch {}
       }
     }
 
@@ -2763,10 +3049,31 @@
     function getFeaturedGame() {
       if (!availableGames.length) return null;
       const byId = new Map(availableGames.map((g) => [g.id, g]));
+      if (preselectedGameId && byId.has(preselectedGameId)) {
+        return byId.get(preselectedGameId);
+      }
       for (const id of HERO_PREFERRED_IDS) {
         if (byId.has(id)) return byId.get(id);
       }
       return availableGames[0] || null;
+    }
+
+    function renderPreselectedHint() {
+      if (!preselectedGamePill) return;
+      if (!preselectedGameId) {
+        preselectedGamePill.style.display = "none";
+        preselectedGamePill.textContent = "";
+        return;
+      }
+      const target = findGameById(preselectedGameId);
+      if (!target) {
+        preselectedGamePill.style.display = "none";
+        preselectedGamePill.textContent = "";
+        return;
+      }
+      const loc = i18n.localizeGame(target);
+      preselectedGamePill.textContent = `🎮 ${i18n.t("screen.preselected_game", { name: loc.name || target.id })}`;
+      preselectedGamePill.style.display = "inline-flex";
     }
 
     function getFocusedGame() {
@@ -3149,6 +3456,7 @@
           `Open <span class="ac-green-link">${escapeHtml(displayHost)}</span> on your phone<br>` +
           `and <span class="ac-green-link">enter the code</span> below:`;
       }
+      renderPreselectedHint();
 
       // Top bar dropdown: always contains ALL games (locked while 0 players in room)
       gameSelect.innerHTML = "";
@@ -3230,13 +3538,18 @@
 
       for (const { id, dev } of connected) {
         const isMaster = id === masterId;
+        const isPeerReconn = Boolean(reconnectingPeers.has(id) || dev.offlineSince);
         const name = dev.nickname || `${i18n.t("common.player")} ${id}`;
         const color = AVATAR_COLORS[(id - 1) % AVATAR_COLORS.length];
         const initial = (name.trim().charAt(0) || "P").toUpperCase();
+        const reconnLabel = i18n.getLang() === "vi" ? "Đang kết nối lại…" : "Reconnecting…";
 
         const pill = document.createElement("div");
-        pill.className = "lobby-player-pill" + (isMaster ? " master" : "");
-        pill.title = `${name} (#${id})${isMaster ? " ★" : ""}`;
+        pill.className =
+          "lobby-player-pill" +
+          (isMaster ? " master" : "") +
+          (isPeerReconn ? " reconnecting" : "");
+        pill.title = `${name} (#${id})${isMaster ? " ★" : ""}${isPeerReconn ? ` — ${reconnLabel}` : ""}`;
         const avSpan = document.createElement("span");
         avSpan.className = "topbar-avatar";
         if (window.ACAvatarStudio) {
@@ -3251,17 +3564,41 @@
           avSpan.textContent = initial;
         }
         pill.appendChild(avSpan);
+        if (isPeerReconn) {
+          const rDot = document.createElement("span");
+          rDot.className = "peer-reconn-dot";
+          rDot.setAttribute("aria-hidden", "true");
+          pill.appendChild(rDot);
+          const rTxt = document.createElement("span");
+          rTxt.className = "peer-reconn-text";
+          rTxt.textContent = reconnLabel;
+          pill.appendChild(rTxt);
+        }
         lobbyPlayersList.appendChild(pill);
       }
 
+      let shouldScrollPreselected = false;
       if (prevConnectedCount === 0 && count >= 1 && !currentGame) {
-        storeView = "featured";
-        storeFocusArea = "catalog";
-        storeShelf = 0;
-        storeIndex = 0;
+        const preIdx = preselectedGameId
+          ? getCatalogShelfGames().findIndex((g) => g && g.id === preselectedGameId)
+          : -1;
+        if (preIdx >= 0 && !appliedPreselectedFocus) {
+          appliedPreselectedFocus = true;
+          storeView = "browse";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = preIdx;
+          shouldScrollPreselected = true;
+        } else {
+          storeView = "featured";
+          storeFocusArea = "catalog";
+          storeShelf = 0;
+          storeIndex = 0;
+        }
         lastBroadcastLobbyState = "";
         setQrPopoverVisible(false);
-      } else if (count === 0) {
+      } else if (count === 0 && !currentGame) {
+        appliedPreselectedFocus = false;
         storeView = "featured";
         storeFocusArea = "catalog";
         storeShelf = 0;
@@ -3274,14 +3611,10 @@
       }
       prevConnectedCount = count;
 
-      // Never leave a game running on the screen after the last controller leaves.
-      // The Worker normally sends load_game(null), but this local guard also handles
-      // a disconnect event that arrives before that room-state broadcast.
-      if (count === 0 && currentGame) {
-        mountGame(null, "", "room_empty");
-      }
-
       renderGamesUI();
+      if (shouldScrollPreselected) {
+        updateStoreDetailsAndFocus(true);
+      }
 
       notifyParent("screen_players", {
         count,
@@ -3512,6 +3845,7 @@
       document.title = i18n.t("screen.page_title");
       btnPause.textContent = isPaused ? i18n.t("screen.resume") : i18n.t("screen.pause");
       syncPartyBarUI();
+      updateScreenConnBanner();
       if (rawCode) renderQrCodes(rawCode);
       renderPlayers();
       renderLobbyError();
@@ -3527,6 +3861,8 @@
 
     function mountGame(gameId, hash = "", reason = "") {
       clearTimeout(unloadGraceTimer);
+      clearTimeout(reloadFallbackTimer);
+      lastScreenReadyPayload = null;
       if (window.PartyFX) window.PartyFX.clearAllSabotage();
       const wasInGame = Boolean(currentGame);
       currentGame = gameId || null;
@@ -3548,10 +3884,10 @@
         }
         if (reason === "room_empty" && gameFrame.src && gameFrame.src !== "about:blank") {
           unloadGraceTimer = setTimeout(() => {
-            if (!currentGame) gameFrame.src = "about:blank";
+            if (!currentGame) setGameFrameUrl("about:blank");
           }, 180);
         } else {
-          gameFrame.src = "about:blank";
+          setGameFrameUrl("about:blank");
         }
       } else {
         showLobbyError(null);
@@ -3559,8 +3895,9 @@
         setQrPopoverVisible(false);
         btnBackLobby.style.display = "";
         btnPause.disabled = false;
-        const url = `/games/${encodeURIComponent(currentGame)}/screen.html${currentHash}`;
-        gameFrame.src = url;
+        const activeGame = findGameById(currentGame) || { id: currentGame };
+        const url = resolveGameFrameUrl(activeGame, "screen", currentHash);
+        setGameFrameUrl(url);
       }
       renderGamesUI();
       notifyParent("screen_game_changed", { gameId: currentGame });
@@ -3596,7 +3933,102 @@
       }
     }
 
+    function clearReconnectTimer() {
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    }
+
+    function scheduleScreenReconnect(immediate = false) {
+      if (supersededByOtherTab) return;
+      isReconnecting = true;
+      wsDot.className = "dot warn";
+      updateScreenConnBanner();
+
+      const now = Date.now();
+      if (!reconnectStartedAt) reconnectStartedAt = now;
+      if (hasCreatedRoom && rawCode && (now - reconnectStartedAt >= RECONNECT_WINDOW_MS)) {
+        // 90s grace window elapsed without resuming; fall back to allocating a fresh room.
+        isReconnecting = false;
+        hasCreatedRoom = false;
+        reconnectStartedAt = 0;
+        reconnectAttempt = 0;
+        clearReconnectTimer();
+        lastScreenReadyPayload = null;
+        startScreenSession();
+        return;
+      }
+
+      clearReconnectTimer();
+      let delay = 50;
+      if (!immediate) {
+        const exp = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * Math.pow(1.6, reconnectAttempt));
+        const jittered = Math.round(exp * (0.8 + Math.random() * 0.4));
+        delay = Math.max(RECONNECT_BASE_MS, Math.min(RECONNECT_MAX_MS, jittered));
+      }
+      reconnectAttempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (supersededByOtherTab) return;
+        if (hasCreatedRoom && rawCode) {
+          connectWS(rawCode, true);
+        } else if (rawCode) {
+          connectWS(rawCode, false);
+        } else {
+          startScreenSession();
+        }
+      }, delay);
+    }
+
+    function probeOrReconnectNow() {
+      if (supersededByOtherTab) return;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const now = Date.now();
+        pendingPongSince = now;
+        lastHeartbeatTickAt = now;
+        try { ws.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+        return;
+      }
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        reconnectAttempt = 0;
+        scheduleScreenReconnect(true);
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        if (hasCreatedRoom && !supersededByOtherTab) {
+          requestWakeLock();
+          probeOrReconnectNow();
+        }
+      } else {
+        pendingPongSince = 0;
+      }
+    });
+    window.addEventListener("pageshow", () => {
+      if (hasCreatedRoom && !supersededByOtherTab) {
+        requestWakeLock();
+        probeOrReconnectNow();
+      }
+    });
+    window.addEventListener("online", () => {
+      if (!supersededByOtherTab && (hasCreatedRoom || rawCode || isReconnecting)) {
+        probeOrReconnectNow();
+      }
+    });
+
     async function startScreenSession() {
+      clearReconnectTimer();
+      supersededByOtherTab = false;
+      isReconnecting = false;
+      hasCreatedRoom = false;
+      reconnectStartedAt = 0;
+      reconnectAttempt = 0;
+      pendingPongSince = 0;
+      lastHeartbeatTickAt = 0;
+      reconnectingPeers.clear();
+      updateScreenConnBanner();
       wsDot.className = "dot warn";
       try {
         const res = await fetch("/api/rooms", { method: "POST" });
@@ -3608,45 +4040,97 @@
         lobbyCodeEl.textContent = roomCode;
         popoverCodeEl.textContent = roomCode;
         renderQrCodes(rawCode);
-        connectWS(rawCode);
+        connectWS(rawCode, false);
       } catch (err) {
         wsDot.className = "dot err";
         roomCodeEl.textContent = i18n.t("screen.error_code");
         console.error("Failed to allocate room:", err);
+        scheduleScreenReconnect(false);
       }
     }
 
-    function connectWS(allocatedRawCode) {
-      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      ws = new WebSocket(`${proto}//${window.location.host}/ws?room=${encodeURIComponent(allocatedRawCode)}&role=screen`);
+    function connectWS(allocatedRawCode, isResume = false) {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
+      if (ws) {
+        const prevWs = ws;
+        ws = null;
+        try { prevWs.close(); } catch {}
+      }
 
-      ws.addEventListener("open", () => {
-        wsDot.className = "dot live";
-        lastPongAt = Date.now();
-        ws.send(JSON.stringify({ type: "ping_sync", t0: Date.now() }));
-        ws.send(JSON.stringify({
-          type: "create_room",
-          rawCode: allocatedRawCode,
-          uid: getOrCreateUid(),
-          language: i18n.getLang(),
-          venue: kioskVenue || "",
-        }));
+      const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const sock = new WebSocket(`${proto}//${window.location.host}/ws?room=${encodeURIComponent(allocatedRawCode)}&role=screen`);
+      ws = sock;
+      wsDot.className = "dot warn";
+
+      sock.addEventListener("open", () => {
+        if (sock !== ws) return;
+        const now = Date.now();
+        lastPongAt = now;
+        pendingPongSince = 0;
+        lastHeartbeatTickAt = now;
+        sock.send(JSON.stringify({ type: "ping_sync", t0: now }));
+        if (isResume) {
+          sock.send(JSON.stringify({
+            type: "resume_screen",
+            rawCode: allocatedRawCode,
+            uid: getOrCreateUid(),
+            screenSessionId: getOrCreateScreenSessionId(),
+            language: i18n.getLang(),
+            venue: kioskVenue || "",
+          }));
+        } else {
+          sock.send(JSON.stringify({
+            type: "create_room",
+            rawCode: allocatedRawCode,
+            uid: getOrCreateUid(),
+            screenSessionId: getOrCreateScreenSessionId(),
+            language: i18n.getLang(),
+            venue: kioskVenue || "",
+          }));
+        }
 
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            if (Date.now() - lastPongAt > 5000) {
-              try { ws.close(4000, "Heartbeat timeout"); } catch {}
-              return;
-            }
-            ws.send(JSON.stringify({ type: "heartbeat" }));
+          if (sock !== ws) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+            return;
           }
-        }, 1000);
+          if (sock.readyState !== WebSocket.OPEN) return;
+          const tickNow = Date.now();
+          const tickGap = lastHeartbeatTickAt ? (tickNow - lastHeartbeatTickAt) : 0;
+          lastHeartbeatTickAt = tickNow;
+
+          // Never self-close while hidden/backgrounded!
+          if (document.visibilityState !== "visible") {
+            pendingPongSince = 0;
+            try { sock.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+            return;
+          }
+          // After a heavy WASM/WebGL load freeze (>20s between 12s ticks), probe fresh instead of self-closing!
+          if (tickGap > 20000) {
+            pendingPongSince = tickNow;
+            try { sock.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+            return;
+          }
+          if (pendingPongSince > 0 && (tickNow - pendingPongSince) > HEARTBEAT_TIMEOUT_MS) {
+            try { sock.close(4000, "Heartbeat timeout"); } catch {}
+            return;
+          }
+          if (!pendingPongSince) pendingPongSince = tickNow;
+          try { sock.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+        }, HEARTBEAT_INTERVAL_MS);
       });
 
-      ws.addEventListener("message", (evt) => {
+      sock.addEventListener("message", (evt) => {
+        if (sock !== ws) return;
+        lastPongAt = Date.now();
+        pendingPongSince = 0;
+
         if (evt.data === "pong") {
-          lastPongAt = Date.now();
           return;
         }
         let msg;
@@ -3685,10 +4169,27 @@
         }
 
         if (msg.type === "room_created") {
+          hasCreatedRoom = true;
+          isReconnecting = false;
+          supersededByOtherTab = false;
+          reconnectStartedAt = 0;
+          reconnectAttempt = 0;
+          clearReconnectTimer();
+          wsDot.className = "dot live";
+          updateScreenConnBanner();
+          requestWakeLock();
+
           roomCode = msg.code;
           rawCode = msg.rawCode;
-          availableGames = msg.games || [];
+          if (msg.screenSessionId) {
+            try { sessionStorage.setItem(SCREEN_SESSION_KEY, msg.screenSessionId); } catch {}
+          }
+          availableGames = filterRoomGames(msg.games);
           devices = msg.devices || [];
+          reconnectingPeers.clear();
+          for (let i = 1; i < devices.length; i++) {
+            if (devices[i] && devices[i].offlineSince) reconnectingPeers.add(i);
+          }
           if (msg.party) {
             partyState = { ...partyState, ...msg.party };
             if (msg.party.gauntlet) gauntletState = msg.party.gauntlet;
@@ -3707,6 +4208,81 @@
           return;
         }
 
+        if (msg.type === "room_resumed") {
+          hasCreatedRoom = true;
+          isReconnecting = false;
+          supersededByOtherTab = false;
+          reconnectStartedAt = 0;
+          reconnectAttempt = 0;
+          clearReconnectTimer();
+          wsDot.className = "dot live";
+          updateScreenConnBanner();
+          requestWakeLock();
+
+          if (msg.code) roomCode = msg.code;
+          if (msg.rawCode) rawCode = msg.rawCode;
+          if (msg.screenSessionId) {
+            try { sessionStorage.setItem(SCREEN_SESSION_KEY, msg.screenSessionId); } catch {}
+          }
+          if (Array.isArray(msg.games)) availableGames = filterRoomGames(msg.games);
+          if (Array.isArray(msg.devices)) devices = msg.devices;
+          reconnectingPeers.clear();
+          for (let i = 1; i < devices.length; i++) {
+            if (devices[i] && devices[i].offlineSince) reconnectingPeers.add(i);
+          }
+          if (msg.party) {
+            partyState = { ...partyState, ...msg.party };
+            if (msg.party.gauntlet) gauntletState = msg.party.gauntlet;
+            if (msg.party.gameVote) gameVoteState = msg.party.gameVote;
+          }
+          if (roomCode) {
+            roomCodeEl.textContent = roomCode;
+            lobbyCodeEl.textContent = roomCode;
+            popoverCodeEl.textContent = roomCode;
+          }
+          if (rawCode) renderQrCodes(rawCode);
+
+          const serverGame = (msg.currentGame !== undefined ? msg.currentGame : msg.gameId) || null;
+          const serverHash = (msg.currentHash !== undefined ? msg.currentHash : msg.hash) || "";
+          const keepMounted = Boolean(
+            serverGame &&
+            serverGame === currentGame &&
+            serverHash === currentHash &&
+            gameFrame &&
+            gameFrame.src &&
+            gameFrame.src !== "about:blank"
+          );
+
+          if (keepMounted) {
+            if (typeof msg.paused === "boolean") setPaused(msg.paused, false);
+            if (lastScreenReadyPayload && sock === ws && sock.readyState === WebSocket.OPEN) {
+              try { sock.send(JSON.stringify(lastScreenReadyPayload)); } catch {}
+            }
+          } else if (serverGame !== currentGame || serverHash !== currentHash) {
+            mountGame(serverGame, serverHash);
+            if (typeof msg.paused === "boolean" && currentGame) setPaused(msg.paused, false);
+          }
+
+          renderPlayers();
+          syncPartyBarUI();
+          renderTvGauntletOverlay();
+          if (!currentGame) broadcastLobbyState(true);
+          return;
+        }
+
+        if (msg.type === "resume_failed") {
+          // Room no longer exists on server -> fall back cleanly to creating a fresh room.
+          if (heartbeatTimer) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+          }
+          ws = null;
+          try { sock.close(); } catch {}
+          lastScreenReadyPayload = null;
+          startScreenSession();
+          return;
+        }
+
         if (msg.type === "language_changed") {
           if (devices[0]) devices[0].language = msg.language;
           if (currentGame) {
@@ -3716,16 +4292,22 @@
               language: msg.language,
               translations: msg.translations || {},
             });
-            reloadFallbackTimer = setTimeout(() => {
-              if (currentGame) {
-                gameFrame.src = `/games/${encodeURIComponent(currentGame)}/screen.html${currentHash}`;
-              }
-            }, 150);
+            const activeGame = findGameById(currentGame);
+            const isExternalNoI18n = Boolean(activeGame && activeGame.source === "external" && !activeGame.hasTranslation);
+            if (!isExternalNoI18n) {
+              reloadFallbackTimer = setTimeout(() => {
+                if (currentGame) {
+                  const g = findGameById(currentGame) || { id: currentGame };
+                  setGameFrameUrl(resolveGameFrameUrl(g, "screen", currentHash));
+                }
+              }, 150);
+            }
           }
           return;
         }
 
         if (msg.type === "peer_joined") {
+          reconnectingPeers.delete(Number(msg.device_id));
           devices[msg.device_id] = msg.device_data;
           renderPlayers();
           syncPartyBarUI();
@@ -3738,10 +4320,41 @@
         }
 
         if (msg.type === "peer_left") {
+          reconnectingPeers.delete(Number(msg.device_id));
           devices[msg.device_id] = undefined;
           renderPlayers();
           syncPartyBarUI();
           renderTvGauntletOverlay();
+          return;
+        }
+
+        if (msg.type === "peer_reconnecting") {
+          const pid = msg.deviceId !== undefined ? msg.deviceId : msg.device_id;
+          if (pid !== undefined && pid !== null) {
+            reconnectingPeers.add(Number(pid));
+            if (devices[pid]) devices[pid] = { ...devices[pid], offlineSince: Date.now() };
+            renderPlayers();
+          }
+          return;
+        }
+
+        if (msg.type === "peer_reconnected") {
+          const pid = msg.deviceId !== undefined ? msg.deviceId : msg.device_id;
+          if (pid !== undefined && pid !== null) {
+            reconnectingPeers.delete(Number(pid));
+            const devData = msg.device || msg.device_data;
+            if (devData) {
+              devices[pid] = { ...devData, offlineSince: null };
+            } else if (devices[pid]) {
+              delete devices[pid].offlineSince;
+            }
+            renderPlayers();
+            syncPartyBarUI();
+            renderTvGauntletOverlay();
+            if (isPaused && currentGame && ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "pause" }));
+            }
+          }
           return;
         }
 
@@ -3827,6 +4440,9 @@
         if (msg.type === "game_update") {
           const normalized = msg.device_data ? normalizeDeviceForFrame(msg.device_data) : undefined;
           devices[msg.device_id] = msg.device_data || undefined;
+          if (!msg.device_data || !msg.device_data.offlineSince) {
+            reconnectingPeers.delete(Number(msg.device_id));
+          }
           postToGame({
             action: "update",
             device_id: msg.device_id,
@@ -3874,12 +4490,34 @@
         }
       });
 
-      ws.addEventListener("close", () => {
-        wsDot.className = "dot err";
+      sock.addEventListener("error", () => {
+        if (sock !== ws) return;
+        wsDot.className = "dot warn";
+        if (sock.readyState === WebSocket.CLOSED && !supersededByOtherTab) {
+          ws = null;
+          scheduleScreenReconnect(false);
+        }
+      });
+
+      sock.addEventListener("close", (evt) => {
+        if (sock !== ws) return;
         if (heartbeatTimer) {
           clearInterval(heartbeatTimer);
           heartbeatTimer = null;
         }
+        pendingPongSince = 0;
+        ws = null;
+        if (evt && evt.code === 4001) {
+          supersededByOtherTab = true;
+          isReconnecting = false;
+          clearReconnectTimer();
+          releaseWakeLock();
+          wsDot.className = "dot err";
+          updateScreenConnBanner();
+          return;
+        }
+        // Keep #game-frame mounted and auto-reconnect via resume_screen!
+        scheduleScreenReconnect(false);
       });
     }
 
@@ -3914,6 +4552,7 @@
 
     // Esc must also pause when TV keyboard focus is inside the (same-origin) game iframe
     gameFrame.addEventListener("load", () => {
+      if (currentGameOrigin && currentGameOrigin !== window.location.origin) return;
       let win;
       try { win = gameFrame.contentWindow; if (!win || !win.document) return; } catch { return; }
       try {
@@ -3945,6 +4584,7 @@
       }
 
       if (event.source !== gameFrame.contentWindow) return;
+      if (currentGameOrigin && event.origin !== currentGameOrigin) return;
 
       if (data.hostPartyRequest === "sync_state") {
         syncPartyToGameFrame();
@@ -3956,10 +4596,9 @@
         return;
       }
 
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-
+      // Buffer screen iframe ready handshake even if WS is reconnecting; replay on room_resumed.
       if (data.action === "ready") {
-        ws.send(JSON.stringify({
+        lastScreenReadyPayload = {
           type: "game_ready",
           version: data.version,
           device_motion: data.device_motion,
@@ -3968,8 +4607,29 @@
           supportsNativeGameSizing: data.supportsNativeGameSizing,
           location: data.location,
           translation: data.translation,
-        }));
-      } else if (data.action === "message") {
+        };
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(lastScreenReadyPayload));
+        }
+        const activeGame = findGameById(currentGame);
+        if (activeGame && activeGame.mode === "generated_controller") {
+          postToGame({
+            action: "message",
+            from: 0,
+            to: 0,
+            data: {
+              type: "universal_config",
+              gameId: activeGame.id,
+              controllerConfig: activeGame.controllerConfig || null,
+            },
+          });
+        }
+        return;
+      }
+
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+      if (data.action === "message") {
         ws.send(JSON.stringify({
           type: "game_message",
           to: data.to,

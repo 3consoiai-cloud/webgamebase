@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "admin",
+  "main": "src/admin-worker.js",
+  "compatibility_date": "2025-03-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "workers_dev": true,
+
+  // Workers Static Assets (serves admin.html & shared static assets with Worker executing first)
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+
+  // Cross-Worker Durable Object binding pointing to PlatformStoreDO hosted on Worker "game"
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PLATFORM_STORE",
+        "class_name": "PlatformStoreDO",
+        "script_name": "game"
+      }
+    ]
+  },
+
+  // Runtime environment flags (set GAME_PUBLIC_ORIGIN to the deployed "game" Worker origin)
+  "vars": {
+    "WORKER_ROLE": "admin",
+    "GAME_PUBLIC_ORIGIN": "https://game.3consoi.workers.dev"
+  }
+}

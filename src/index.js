@@ -6,6 +6,10 @@ import { DurableObject } from "cloudflare:workers";
  */
 
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const ALARM_INTERVAL_MS = 10_000;
+const HEARTBEAT_TIMEOUT_MS = 60_000;
+const CONTROLLER_GRACE_MS = 90_000;
+const SCREEN_GRACE_MS = 90_000;
 const MAX_WS_PAYLOAD_BYTES = 256 * 1024; // 256 KiB
 const VALID_LOBBY_NAV_ACTIONS = new Set([
   "up",
@@ -365,9 +369,74 @@ function isOriginAllowed(request, env, url) {
   return allowed.has(origin.replace(/\/+$/, ""));
 }
 
-function isMobileUserAgent(ua) {
-  return /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
-    ua || ""
+const SMART_TV_OR_CONSOLE_UA_RE =
+  /SmartTV|SMART-TV|GoogleTV|Android TV|AppleTV|Tizen|Web0S|webOS|NetCast|BRAVIA|CrKey|Roku|Xbox|PlayStation/i;
+const MOBILE_PHONE_UA_RE =
+  /iPhone|iPod|Android.*Mobile|Mobile|BlackBerry|IEMobile|Opera Mini|Windows Phone/i;
+
+function isMobileRequest(request) {
+  const chMobile = String(request?.headers?.get("Sec-CH-UA-Mobile") || "").trim();
+  if (chMobile === "?1") return true;
+  if (chMobile === "?0") return false;
+  const ua = request?.headers?.get("User-Agent") || "";
+  if (SMART_TV_OR_CONSOLE_UA_RE.test(ua)) return false;
+  return MOBILE_PHONE_UA_RE.test(ua);
+}
+
+function escapeHtml(raw) {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function buildMobileOnlyGateResponse(game, url, method = "GET") {
+  const titleText = escapeHtml(game?.name_i18n?.vi || game?.name || "Game");
+  const caps = resolvePlayCapabilities(game);
+  const controllerLink = caps.allowControllerPlay
+    ? `<a class="btn secondary" href="/screen?game=${encodeURIComponent(game.id)}">Mở Chơi tay cầm (PC / TV)</a>`
+    : "";
+  const html = `<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${titleText} — Chỉ hỗ trợ trên điện thoại</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0f172a; color: #f8fafc; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    .card { max-width: 460px; width: 100%; background: #1e293b; border: 1px solid rgba(148,163,184,.25); border-radius: 18px; padding: 28px 24px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.4); }
+    .icon { font-size: 44px; margin-bottom: 12px; }
+    h1 { margin: 0 0 10px; font-size: 20px; line-height: 1.35; }
+    p { margin: 0 0 18px; color: #cbd5e1; font-size: 14px; line-height: 1.55; }
+    .actions { display: flex; flex-direction: column; gap: 10px; }
+    .btn { display: inline-block; padding: 11px 16px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 14px; background: #22d3ee; color: #0f172a; }
+    .btn.secondary { background: rgba(148,163,184,.18); color: #f8fafc; border: 1px solid rgba(148,163,184,.3); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="icon">📱</div>
+    <h1>Chế độ Chơi trực tiếp chỉ hỗ trợ trên điện thoại</h1>
+    <p><strong>${titleText}</strong> ở chế độ Chơi trực tiếp không cần join room và chỉ khả dụng khi truy cập từ điện thoại. Vui lòng quay lại trang chính để quét mã QR mở trên điện thoại hoặc chọn Chơi tay cầm.</p>
+    <div class="actions">
+      <a class="btn" href="/">Quay về trang chính</a>
+      ${controllerLink}
+    </div>
+  </main>
+</body>
+</html>`;
+  return withSecurityHeaders(
+    new Response(method === "HEAD" ? null : html, {
+      status: 403,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    }),
+    url
   );
 }
 
@@ -412,6 +481,59 @@ async function fetchStaticAsset(env, pathname) {
   return env.ASSETS.fetch(req);
 }
 
+function parseCapabilityBool(val) {
+  if (typeof val === "boolean") return val;
+  if (typeof val === "string") {
+    const s = val.trim().toLowerCase();
+    if (s === "true" || s === "1") return true;
+    if (s === "false" || s === "0" || s === "") return false;
+  }
+  return Boolean(val);
+}
+
+function resolvePlayCapabilities(game) {
+  if (!game || typeof game !== "object") {
+    return { allowDirectPlay: false, allowControllerPlay: false };
+  }
+  const hasExplicit =
+    typeof game.allowDirectPlay === "boolean" ||
+    typeof game.allowControllerPlay === "boolean";
+  if (hasExplicit) {
+    const allowDirectPlay =
+      typeof game.allowDirectPlay === "boolean" ? game.allowDirectPlay : false;
+    const allowControllerPlay =
+      typeof game.allowControllerPlay === "boolean" ? game.allowControllerPlay : false;
+    if (allowDirectPlay || allowControllerPlay) {
+      return { allowDirectPlay, allowControllerPlay };
+    }
+  }
+  const hasRoomPair = Boolean(game.screenUrl && game.controllerUrl);
+  const isSoloOnly =
+    game.mode === "solo_link" || (Boolean(game.playerUrl) && !hasRoomPair);
+  if (isSoloOnly) {
+    return { allowDirectPlay: true, allowControllerPlay: false };
+  }
+  if (hasRoomPair) {
+    return { allowDirectPlay: Boolean(game.playerUrl), allowControllerPlay: true };
+  }
+  return { allowDirectPlay: true, allowControllerPlay: false };
+}
+
+function hydrateGameCapabilities(game) {
+  if (!game || typeof game !== "object") return game;
+  const { allowDirectPlay, allowControllerPlay } = resolvePlayCapabilities(game);
+  const playerUrl = allowDirectPlay
+    ? (game.playerUrl || game.screenUrl || null)
+    : (game.playerUrl ?? null);
+  return {
+    ...game,
+    allowDirectPlay,
+    allowControllerPlay,
+    playerUrl,
+    requiresRoom: allowControllerPlay && !allowDirectPlay,
+  };
+}
+
 async function loadGamesManifest(env) {
   let games = [];
   try {
@@ -432,7 +554,22 @@ async function loadGamesManifest(env) {
   } catch {
     // Keep the static catalog available if the optional uploaded-game catalog is unavailable.
   }
-  return games;
+  return games.map((game) => hydrateGameCapabilities(game));
+}
+
+function isRoomPlayableGame(game) {
+  return Boolean(
+    game &&
+    game.enabled !== false &&
+    resolvePlayCapabilities(game).allowControllerPlay &&
+    game.screenUrl &&
+    game.controllerUrl
+  );
+}
+
+async function loadRoomGamesManifest(env) {
+  const games = await loadGamesManifest(env);
+  return games.filter(isRoomPlayableGame);
 }
 
 const ADMIN_COOKIE_NAME = "gamehub_admin_session";
@@ -491,7 +628,1246 @@ function isSameOriginMutation(request, url) {
 }
 
 function uploadedGameIdIsValid(id) {
-  return /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/.test(String(id || ""));
+  const s = String(id || "");
+  return s.length >= 1 && s.length <= 48 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
+}
+
+const EXTERNAL_GAME_MODES = new Set(["external_pair", "generated_controller", "solo_link"]);
+const VALID_INPUT_MODES = new Set(["keyboard", "mouse", "touch", "controller"]);
+const VALID_CONTROLLER_PRESETS = new Set(["dpad", "arcade", "joystick", "racing", "quiz", "touchpad"]);
+const VALID_BRIDGE_MODES = new Set(["keyboard", "gamepad", "both"]);
+const STANDARD_CONTROL_KEYS = new Set([
+  "up", "down", "left", "right",
+  "a", "b", "x", "y", "c", "d",
+  "start", "select", "boost", "brake",
+]);
+
+const CONTROLLER_PRESET_DEFAULTS = {
+  dpad: {
+    orientation: "landscape",
+    bridgeMode: "both",
+    buttons: [
+      { id: "a", label: "A", color: "#22c55e" },
+      { id: "b", label: "B", color: "#ef4444" },
+    ],
+    players: [
+      { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", a: "Space", b: "ShiftLeft", start: "Enter", select: "Escape" },
+      { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", a: "KeyF", b: "KeyG", start: "Tab", select: "Backquote" },
+      { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL", a: "KeyU", b: "KeyO", start: "KeyP", select: "BracketLeft" },
+      { up: "Numpad8", down: "Numpad5", left: "Numpad4", right: "Numpad6", a: "Numpad0", b: "NumpadDecimal", start: "NumpadEnter", select: "NumpadAdd" },
+    ],
+  },
+  arcade: {
+    orientation: "landscape",
+    bridgeMode: "both",
+    buttons: [
+      { id: "a", label: "A", color: "#22c55e" },
+      { id: "b", label: "B", color: "#ef4444" },
+      { id: "x", label: "X", color: "#3b82f6" },
+      { id: "y", label: "Y", color: "#f59e0b" },
+    ],
+    players: [
+      { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", a: "KeyZ", b: "KeyX", x: "KeyC", y: "KeyV", start: "Enter", select: "ShiftRight" },
+      { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", a: "KeyF", b: "KeyG", x: "KeyH", y: "KeyT", start: "Tab", select: "KeyR" },
+      { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL", a: "KeyU", b: "KeyO", x: "KeyN", y: "KeyM", start: "KeyP", select: "BracketLeft" },
+      { up: "Numpad8", down: "Numpad5", left: "Numpad4", right: "Numpad6", a: "Numpad1", b: "Numpad2", x: "Numpad3", y: "Numpad0", start: "NumpadEnter", select: "NumpadAdd" },
+    ],
+  },
+  joystick: {
+    orientation: "landscape",
+    bridgeMode: "both",
+    buttons: [
+      { id: "a", label: "A", color: "#22c55e" },
+      { id: "b", label: "B", color: "#ef4444" },
+      { id: "x", label: "X", color: "#3b82f6" },
+      { id: "y", label: "Y", color: "#f59e0b" },
+    ],
+    players: [
+      { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", a: "Space", b: "KeyX", x: "KeyZ", y: "ShiftLeft", start: "Enter", select: "Escape" },
+      { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", a: "KeyF", b: "KeyG", x: "KeyQ", y: "KeyE", start: "Tab", select: "KeyR" },
+      { up: "KeyI", down: "KeyK", left: "KeyJ", right: "KeyL", a: "KeyU", b: "KeyO", x: "KeyN", y: "KeyM", start: "KeyP", select: "BracketLeft" },
+      { up: "Numpad8", down: "Numpad5", left: "Numpad4", right: "Numpad6", a: "Numpad0", b: "Numpad1", x: "Numpad2", y: "Numpad3", start: "NumpadEnter", select: "NumpadAdd" },
+    ],
+  },
+  racing: {
+    orientation: "landscape",
+    bridgeMode: "both",
+    buttons: [
+      { id: "a", label: "GAS", color: "#22c55e" },
+      { id: "brake", label: "BRAKE", color: "#ef4444" },
+      { id: "boost", label: "NITRO", color: "#f59e0b" },
+    ],
+    players: [
+      { left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown", a: "ArrowUp", brake: "ArrowDown", boost: "Space", start: "Enter" },
+      { left: "KeyA", right: "KeyD", up: "KeyW", down: "KeyS", a: "KeyW", brake: "KeyS", boost: "ShiftLeft", start: "Tab" },
+      { left: "KeyJ", right: "KeyL", up: "KeyI", down: "KeyK", a: "KeyI", brake: "KeyK", boost: "KeyU", start: "KeyP" },
+      { left: "Numpad4", right: "Numpad6", up: "Numpad8", down: "Numpad5", a: "Numpad8", brake: "Numpad5", boost: "Numpad0", start: "NumpadEnter" },
+    ],
+  },
+  quiz: {
+    orientation: "portrait",
+    bridgeMode: "keyboard",
+    buttons: [
+      { id: "a", label: "A", color: "#ef4444" },
+      { id: "b", label: "B", color: "#3b82f6" },
+      { id: "c", label: "C", color: "#f59e0b" },
+      { id: "d", label: "D", color: "#22c55e" },
+    ],
+    players: [
+      { a: "Digit1", b: "Digit2", c: "Digit3", d: "Digit4", start: "Enter" },
+      { a: "KeyQ", b: "KeyW", c: "KeyE", d: "KeyR", start: "Space" },
+      { a: "KeyA", b: "KeyS", c: "KeyD", d: "KeyF", start: "KeyG" },
+      { a: "KeyZ", b: "KeyX", c: "KeyC", d: "KeyV", start: "KeyB" },
+    ],
+  },
+  touchpad: {
+    orientation: "landscape",
+    bridgeMode: "both",
+    buttons: [
+      { id: "a", label: "CLICK", color: "#22d3ee" },
+      { id: "b", label: "ALT", color: "#8b5cf6" },
+    ],
+    players: [
+      { a: "Space", b: "ShiftLeft", start: "Enter", select: "Escape" },
+      { a: "KeyF", b: "KeyG", start: "Tab", select: "Backquote" },
+    ],
+  },
+};
+
+function isLocalWorkerRequest(url) {
+  const host = String(url?.hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+function isPrivateIpv4(host) {
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  const c = Number(m[3]);
+  const d = Number(m[4]);
+  if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 198 && b === 51 && c === 100) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function isPrivateIpv6(rawHost) {
+  if (!rawHost.includes(":")) return false;
+  const host = rawHost.toLowerCase();
+  if (
+    host === "::" ||
+    host === "::1" ||
+    host === "0:0:0:0:0:0:0:0" ||
+    host === "0:0:0:0:0:0:0:1"
+  ) {
+    return true;
+  }
+  if (/^f[cd][0-9a-f]{2}:/.test(host)) return true;
+  if (/^fe[89ab][0-9a-f]:/.test(host)) return true;
+  if (/^ff[0-9a-f]{2}:/.test(host)) return true;
+  if (host.startsWith("::ffff:") || /^(?:0*:)+ffff:/.test(host)) return true;
+  if (host.startsWith("64:ff9b:") || host.startsWith("100::")) return true;
+  if (host.startsWith("2001:db8:") || host.startsWith("2002:")) return true;
+  return false;
+}
+
+function isBlockedHostname(rawHost, allowLocal = false) {
+  const host = String(rawHost || "").toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (!host) return true;
+  const isLocalLoopback = host === "localhost" || host === "127.0.0.1";
+  if (isLocalLoopback) return !allowLocal;
+  if (host === "::1" || host.endsWith(".localhost")) return true;
+  if (
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".lan") ||
+    host.endsWith(".home.arpa")
+  ) {
+    return true;
+  }
+  if (isPrivateIpv4(host)) return true;
+  if (isPrivateIpv6(host)) return true;
+  // Require a dot in public domain names (blocks bare intranet hostnames like http://redis)
+  if (!host.includes(".") && !host.includes(":")) return true;
+  return false;
+}
+
+function validateExternalUrl(rawUrl, options = {}) {
+  const { allowLocal = false, allowRelative = false } = options;
+  if (typeof rawUrl !== "string") {
+    return { ok: false, error: "URL phải là chuỗi hợp lệ." };
+  }
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 2048 || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+    return { ok: false, error: "URL không hợp lệ hoặc quá dài." };
+  }
+  if (allowRelative && trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\")) {
+    return { ok: true, url: trimmed, isRelative: true, origin: null };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: "Định dạng URL không hợp lệ." };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: "URL không được chứa thông tin đăng nhập." };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  const isLocalLoopback = host === "localhost" || host === "127.0.0.1";
+  if (parsed.protocol === "http:") {
+    if (!(allowLocal && isLocalLoopback)) {
+      return { ok: false, error: "URL game phải dùng giao thức HTTPS." };
+    }
+  } else if (parsed.protocol !== "https:") {
+    return { ok: false, error: "Chỉ chấp nhận URL https:// (hoặc http://localhost khi chạy local)." };
+  }
+  if (isBlockedHostname(host, allowLocal)) {
+    return { ok: false, error: "Địa chỉ host/IP nội bộ không được phép truy cập." };
+  }
+  return {
+    ok: true,
+    url: parsed.toString(),
+    parsed,
+    origin: parsed.origin,
+    isRelative: false,
+  };
+}
+
+async function safeExternalFetch(targetUrl, options = {}) {
+  const {
+    method = "GET",
+    allowLocal = false,
+    timeoutMs = 5000,
+    maxRedirects = 4,
+    headers = {},
+  } = options;
+
+  let currentUrl = targetUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const check = validateExternalUrl(currentUrl, { allowLocal });
+    if (!check.ok) {
+      throw new Error(check.error);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort("timeout"), timeoutMs);
+    let response;
+    try {
+      response = await fetch(check.url, {
+        method,
+        headers: {
+          "User-Agent": "WebGameBase-Hub/1.0",
+          ...headers,
+        },
+        redirect: "manual",
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("Location");
+      try { response.body?.cancel(); } catch {}
+      if (!location || hop === maxRedirects) {
+        return { response, finalUrl: check.url };
+      }
+      try {
+        currentUrl = new URL(location, check.url).toString();
+      } catch {
+        throw new Error("Redirect URL không hợp lệ.");
+      }
+      continue;
+    }
+    return { response, finalUrl: check.url };
+  }
+  throw new Error("Quá nhiều chuyển hướng.");
+}
+
+async function readResponseTextWithLimit(response, maxBytes, truncateOk = false) {
+  if (!response || !response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: false });
+  let total = 0;
+  let out = "";
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      if (total + value.byteLength > maxBytes) {
+        if (truncateOk) {
+          const slice = value.subarray(0, Math.max(0, maxBytes - total));
+          out += decoder.decode(slice, { stream: false });
+          try { await reader.cancel(); } catch {}
+          return out;
+        }
+        try { await reader.cancel(); } catch {}
+        return null;
+      }
+      total += value.byteLength;
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+    return out;
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return truncateOk ? out : null;
+  }
+}
+
+function parseFrameAncestorsDirectives(cspHeader) {
+  if (!cspHeader) return [];
+  const results = [];
+  const re = /(?:^|[;,])\s*frame-ancestors\s+([^;,]+)/gi;
+  let m;
+  while ((m = re.exec(cspHeader)) !== null) {
+    const val = m[1].trim();
+    if (val) results.push(val);
+  }
+  return results;
+}
+
+function cspSourceMatchesOrigin(tokenRaw, targetOrigin, hubUrl) {
+  const token = String(tokenRaw || "").trim().toLowerCase();
+  if (!token || token === "'none'") return false;
+  if (token === "*") return true;
+  if (token === "'self'") return targetOrigin.toLowerCase() === hubUrl.origin.toLowerCase();
+  if (token === "https:" || token === "http:") return hubUrl.protocol === token;
+
+  // Scheme + host (+ optional port) or bare host
+  const hubHost = hubUrl.hostname.toLowerCase();
+  const hubPort = hubUrl.port || (hubUrl.protocol === "https:" ? "443" : "80");
+  let scheme = null;
+  let rest = token;
+  const schemeIdx = rest.indexOf("://");
+  if (schemeIdx !== -1) {
+    scheme = rest.slice(0, schemeIdx + 1);
+    rest = rest.slice(schemeIdx + 3);
+  }
+  if (scheme && scheme !== hubUrl.protocol) return false;
+  rest = rest.split("/")[0];
+  let hostPattern = rest;
+  let portPattern = null;
+  const colonIdx = rest.lastIndexOf(":");
+  if (colonIdx !== -1 && !rest.includes("]")) {
+    hostPattern = rest.slice(0, colonIdx);
+    portPattern = rest.slice(colonIdx + 1);
+  }
+  if (portPattern && portPattern !== "*" && portPattern !== hubPort) return false;
+  if (hostPattern.startsWith("*.")) {
+    const suffix = hostPattern.slice(1);
+    return hubHost.endsWith(suffix) && hubHost.length > suffix.length;
+  }
+  return hostPattern === hubHost;
+}
+
+function analyzeFramingHeaders(headers, targetOrigin, hubUrl) {
+  const xFrameOptions = headers.get("x-frame-options") || null;
+  const csp = headers.get("content-security-policy") || null;
+  const frameAncestorsList = parseFrameAncestorsDirectives(csp);
+  const frameAncestors = frameAncestorsList.length ? frameAncestorsList.join(" ; ") : null;
+
+  let embeddable = true;
+  let embedReason = null;
+
+  if (frameAncestorsList.length > 0) {
+    for (const policy of frameAncestorsList) {
+      const tokens = policy.split(/\s+/).filter(Boolean);
+      const allows = tokens.some((tok) => cspSourceMatchesOrigin(tok, targetOrigin, hubUrl));
+      if (!allows) {
+        embeddable = false;
+        embedReason = `Blocked by CSP frame-ancestors (${policy})`;
+        break;
+      }
+    }
+  } else if (xFrameOptions) {
+    const upper = xFrameOptions.trim().toUpperCase();
+    if (upper.includes("DENY")) {
+      embeddable = false;
+      embedReason = "Blocked by X-Frame-Options: DENY";
+    } else if (upper.includes("SAMEORIGIN") && targetOrigin.toLowerCase() !== hubUrl.origin.toLowerCase()) {
+      embeddable = false;
+      embedReason = "Blocked by X-Frame-Options: SAMEORIGIN";
+    } else if (upper.startsWith("ALLOW-FROM")) {
+      const allowedTarget = xFrameOptions.trim().slice("ALLOW-FROM".length).trim().replace(/\/+$/, "").toLowerCase();
+      if (allowedTarget !== hubUrl.origin.toLowerCase()) {
+        embeddable = false;
+        embedReason = `Restricted by X-Frame-Options: ${xFrameOptions.trim()}`;
+      }
+    }
+  }
+
+  return { xFrameOptions, csp, frameAncestors, embeddable, embedReason };
+}
+
+function decodeHtmlEntitiesBasic(str) {
+  return String(str || "")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractHtmlMetadata(html, baseUrl) {
+  const snippet = String(html || "");
+  const titleMatch = snippet.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch ? decodeHtmlEntitiesBasic(titleMatch[1]).slice(0, 80) : null;
+
+  const descMatch =
+    snippet.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) ||
+    snippet.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']description["']/i) ||
+    snippet.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
+  const description = descMatch ? decodeHtmlEntitiesBasic(descMatch[1]).slice(0, 500) : "";
+
+  const iconMatch =
+    snippet.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]+href=["']([^"']+)["']/i) ||
+    snippet.match(/<link[^>]+href=["']([^"']+)["'][^>]+rel=["'][^"']*icon[^"']*["']/i);
+  const ogImageMatch =
+    snippet.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    snippet.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+
+  let iconUrl = null;
+  if (iconMatch && iconMatch[1]) {
+    try { iconUrl = new URL(iconMatch[1].trim(), baseUrl).toString(); } catch {}
+  }
+  let backgroundUrl = null;
+  if (ogImageMatch && ogImageMatch[1]) {
+    try { backgroundUrl = new URL(ogImageMatch[1].trim(), baseUrl).toString(); } catch {}
+  }
+
+  return {
+    title,
+    description,
+    iconUrl,
+    backgroundUrl,
+    hasGameClient: /game-client\.js/i.test(snippet),
+    hasUniversalBridge: /universal-bridge\.js/i.test(snippet),
+  };
+}
+
+function deriveBaseDirUrl(finalUrl) {
+  const u = new URL(finalUrl);
+  u.hash = "";
+  u.search = "";
+  if (u.pathname.endsWith("/")) return u.toString();
+  const lastSlash = u.pathname.lastIndexOf("/");
+  const lastSeg = u.pathname.slice(lastSlash + 1);
+  if (lastSeg.includes(".")) {
+    u.pathname = u.pathname.slice(0, lastSlash + 1);
+    return u.toString();
+  }
+  u.pathname = `${u.pathname}/`;
+  return u.toString();
+}
+
+function slugifyGameId(raw, fallback = "external-game") {
+  const slug = String(raw || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48)
+    .replace(/-+$/, "");
+  return uploadedGameIdIsValid(slug) ? slug : fallback;
+}
+
+function normalizeControllerConfig(raw, maxPlayers = 2) {
+  const preset = VALID_CONTROLLER_PRESETS.has(String(raw?.preset || ""))
+    ? String(raw.preset)
+    : "dpad";
+  const defaults = CONTROLLER_PRESET_DEFAULTS[preset];
+  const orientation =
+    raw?.orientation === "portrait" || raw?.orientation === "landscape"
+      ? raw.orientation
+      : defaults.orientation;
+  const bridgeMode = VALID_BRIDGE_MODES.has(String(raw?.bridgeMode || ""))
+    ? String(raw.bridgeMode)
+    : defaults.bridgeMode;
+
+  let buttons = defaults.buttons.map((btn) => ({ ...btn }));
+  if (Array.isArray(raw?.buttons) && raw.buttons.length > 0) {
+    const cleaned = [];
+    const seen = new Set();
+    for (const item of raw.buttons) {
+      if (!item || typeof item !== "object") continue;
+      const btnId = String(item.id || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 16);
+      if (!btnId || seen.has(btnId)) continue;
+      seen.add(btnId);
+      const label = sanitizePlainText(item.label || btnId.toUpperCase(), 16) || btnId.toUpperCase();
+      const color = /^#[0-9a-f]{6}$/i.test(String(item.color || "")) ? String(item.color) : "#22d3ee";
+      cleaned.push({ id: btnId, label, color });
+      if (cleaned.length >= 8) break;
+    }
+    if (cleaned.length > 0) buttons = cleaned;
+  }
+
+  const allowedKeys = new Set(STANDARD_CONTROL_KEYS);
+  for (const btn of buttons) allowedKeys.add(btn.id);
+
+  const targetCount = Math.max(1, Math.min(16, Math.max(Number(maxPlayers) || 1, Array.isArray(raw?.players) ? raw.players.length : 0)));
+  const fillUpTo = Math.min(targetCount, Math.max(defaults.players.length, Array.isArray(raw?.players) ? raw.players.length : 0));
+  const players = [];
+  for (let i = 0; i < fillUpTo; i++) {
+    const fallbackMap = defaults.players[i] || defaults.players[defaults.players.length - 1] || {};
+    const supplied = Array.isArray(raw?.players) ? raw.players[i] : null;
+    if (supplied && typeof supplied === "object" && !Array.isArray(supplied)) {
+      const cleanedMap = {};
+      for (const [ctrlKey, codeVal] of Object.entries(supplied)) {
+        const cleanCtrl = String(ctrlKey || "").trim().toLowerCase();
+        if (!allowedKeys.has(cleanCtrl)) continue;
+        const cleanCode = String(codeVal || "").trim();
+        if (/^[A-Za-z0-9_]{1,24}$/.test(cleanCode)) {
+          cleanedMap[cleanCtrl] = cleanCode;
+        }
+      }
+      players.push(Object.keys(cleanedMap).length > 0 ? cleanedMap : { ...fallbackMap });
+    } else {
+      players.push({ ...fallbackMap });
+    }
+  }
+
+  return {
+    preset,
+    orientation,
+    bridgeMode,
+    buttons,
+    players,
+  };
+}
+
+function buildExternalGameRecord(body, options = {}) {
+  const { allowLocal = false, existing = null } = options;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "Payload JSON không hợp lệ." };
+  }
+  if (body.source !== undefined && body.source !== "external") {
+    return { ok: false, error: "Endpoint JSON chỉ hỗ trợ source: 'external'." };
+  }
+
+  const id = existing
+    ? existing.id
+    : String(body.id || "").trim().toLowerCase();
+  if (!uploadedGameIdIsValid(id)) {
+    return { ok: false, error: "ID không hợp lệ (chỉ dùng chữ thường, số, dấu gạch ngang, tối đa 48 ký tự)." };
+  }
+
+  const hasDirectInput = body.allowDirectPlay !== undefined;
+  const hasControllerInput = body.allowControllerPlay !== undefined;
+  const existingCaps = existing ? resolvePlayCapabilities(existing) : null;
+
+  if (
+    body.mode !== undefined &&
+    body.mode !== null &&
+    String(body.mode).trim() !== "" &&
+    !EXTERNAL_GAME_MODES.has(String(body.mode).trim())
+  ) {
+    return { ok: false, error: "mode phải là external_pair, generated_controller hoặc solo_link." };
+  }
+
+  let allowDirectPlay;
+  let allowControllerPlay;
+  let mode;
+
+  if (!hasDirectInput && !hasControllerInput) {
+    const rawMode = String(body.mode ?? existing?.mode ?? "").trim();
+    if (!EXTERNAL_GAME_MODES.has(rawMode)) {
+      return { ok: false, error: "mode phải là external_pair, generated_controller hoặc solo_link." };
+    }
+    mode = rawMode;
+    if (existing && (body.mode === undefined || rawMode === existing.mode)) {
+      allowDirectPlay = existingCaps.allowDirectPlay;
+      allowControllerPlay = existingCaps.allowControllerPlay;
+    } else {
+      allowDirectPlay = rawMode === "solo_link";
+      allowControllerPlay = rawMode !== "solo_link";
+    }
+  } else {
+    allowDirectPlay = hasDirectInput
+      ? parseCapabilityBool(body.allowDirectPlay)
+      : (existingCaps ? existingCaps.allowDirectPlay : false);
+    allowControllerPlay = hasControllerInput
+      ? parseCapabilityBool(body.allowControllerPlay)
+      : (existingCaps ? existingCaps.allowControllerPlay : false);
+
+    if (!allowDirectPlay && !allowControllerPlay) {
+      return {
+        ok: false,
+        error: "Phải chọn ít nhất một chế độ: Chơi trực tiếp hoặc Chơi tay cầm.",
+      };
+    }
+
+    if (allowDirectPlay && !allowControllerPlay) {
+      mode = "solo_link";
+    } else {
+      const candidateMode = String(body.mode ?? existing?.mode ?? "").trim();
+      if (candidateMode !== "generated_controller" && candidateMode !== "external_pair") {
+        return {
+          ok: false,
+          error: "Chế độ Chơi tay cầm yêu cầu mode là generated_controller hoặc external_pair.",
+        };
+      }
+      mode = candidateMode;
+    }
+  }
+
+  const name = String(body.name ?? existing?.name ?? "").trim().slice(0, 80);
+  if (!name) {
+    return { ok: false, error: "Tên game không được để trống." };
+  }
+  const nameEn = String(
+    body.name_i18n?.en ?? (body.name !== undefined ? name : existing?.name_i18n?.en) ?? name
+  ).trim().slice(0, 80) || name;
+  const nameVi = String(
+    body.name_i18n?.vi ?? body.nameVi ?? (body.name !== undefined && !existing?.name_i18n?.vi ? name : existing?.name_i18n?.vi) ?? name
+  ).trim().slice(0, 80) || name;
+
+  const description = String(body.description ?? existing?.description ?? "").trim().slice(0, 500);
+  const descriptionEn = String(
+    body.description_i18n?.en ?? (body.description !== undefined ? description : existing?.description_i18n?.en) ?? description
+  ).trim().slice(0, 500);
+  const descriptionVi = String(
+    body.description_i18n?.vi ?? body.descriptionVi ?? (body.description !== undefined && !existing?.description_i18n?.vi ? description : existing?.description_i18n?.vi) ?? description
+  ).trim().slice(0, 500);
+
+  const author = String(body.author ?? existing?.author ?? "Game Library").trim().slice(0, 80) || "Game Library";
+  const category = String(body.category ?? existing?.category ?? "casual").trim();
+  if (!ADMIN_CATEGORIES.has(category)) {
+    return { ok: false, error: "Thể loại game không hợp lệ." };
+  }
+
+  const defaultPlayMode = mode === "solo_link" ? "offline" : "same_room";
+  const playMode = String(body.playMode ?? existing?.playMode ?? defaultPlayMode).trim();
+  if (!["offline", "same_room", "online"].includes(playMode)) {
+    return { ok: false, error: "playMode phải là offline, same_room hoặc online." };
+  }
+
+  const enabled = body.enabled !== undefined
+    ? Boolean(body.enabled)
+    : (existing ? Boolean(existing.enabled) : true);
+
+  let minPlayers;
+  let maxPlayers;
+  let screenUrl = null;
+  let controllerUrl = null;
+  let playerUrl = null;
+  let controllerConfig = null;
+  let launchMode = "iframe";
+
+  const firstNonEmptyStr = (...vals) => {
+    for (const v of vals) {
+      if (typeof v === "string" && v.trim() !== "") return v.trim();
+    }
+    return "";
+  };
+
+  if (allowDirectPlay && !allowControllerPlay) {
+    // Direct-only (true, false)
+    minPlayers = 1;
+    maxPlayers = 1;
+    screenUrl = null;
+    controllerUrl = null;
+    controllerConfig = null;
+    const rawPlayerUrl =
+      body.playerUrl !== undefined
+        ? (
+            firstNonEmptyStr(body.playerUrl, body.screenUrl) ||
+            (body.playerUrl === null ? firstNonEmptyStr(existing?.playerUrl, existing?.screenUrl) : "")
+          )
+        : firstNonEmptyStr(existing?.playerUrl, body.screenUrl, existing?.screenUrl);
+    const checkPlayer = validateExternalUrl(rawPlayerUrl, { allowLocal });
+    if (!checkPlayer.ok) {
+      return { ok: false, error: `playerUrl không hợp lệ: ${checkPlayer.error}` };
+    }
+    playerUrl = checkPlayer.url;
+    const rawLaunch = body.launchMode !== undefined ? body.launchMode : existing?.launchMode;
+    launchMode = rawLaunch === "new_tab" ? "new_tab" : "iframe";
+  } else {
+    // Controller-only (false, true) or Both (true, true)
+    if (mode === "external_pair") {
+      const existingWasPair = existing && existing.mode !== "solo_link";
+      const rawMin = body.minPlayers !== undefined ? Number(body.minPlayers) : (existingWasPair ? (existing.minPlayers ?? 1) : 1);
+      const rawMax = body.maxPlayers !== undefined
+        ? Number(body.maxPlayers)
+        : (existingWasPair ? (existing.maxPlayers ?? Math.max(Math.floor(rawMin) || 1, 2)) : Math.max(Math.floor(rawMin) || 1, 2));
+      if (!Number.isFinite(rawMin) || rawMin < 1 || rawMin > 16) {
+        return { ok: false, error: "minPlayers phải từ 1 đến 16." };
+      }
+      if (!Number.isFinite(rawMax) || rawMax < Math.floor(rawMin) || rawMax > 16) {
+        return { ok: false, error: "maxPlayers phải lớn hơn hoặc bằng minPlayers (tối đa 16)." };
+      }
+      minPlayers = Math.floor(rawMin);
+      maxPlayers = Math.floor(rawMax);
+
+      const rawScreenUrl = body.screenUrl !== undefined ? body.screenUrl : existing?.screenUrl;
+      const checkScreen = validateExternalUrl(rawScreenUrl, { allowLocal });
+      if (!checkScreen.ok) {
+        return { ok: false, error: `screenUrl không hợp lệ: ${checkScreen.error}` };
+      }
+      const rawControllerUrl = body.controllerUrl !== undefined ? body.controllerUrl : existing?.controllerUrl;
+      const checkController = validateExternalUrl(rawControllerUrl, { allowLocal });
+      if (!checkController.ok) {
+        return { ok: false, error: `controllerUrl không hợp lệ: ${checkController.error}` };
+      }
+      screenUrl = checkScreen.url;
+      controllerUrl = checkController.url;
+    } else {
+      // generated_controller
+      const rawMin = body.minPlayers !== undefined ? Number(body.minPlayers) : (existing?.minPlayers ?? 1);
+      const rawMax = body.maxPlayers !== undefined ? Number(body.maxPlayers) : (existing?.maxPlayers ?? Math.max(rawMin || 1, 2));
+      if (!Number.isFinite(rawMin) || rawMin < 1 || rawMin > 16) {
+        return { ok: false, error: "minPlayers phải từ 1 đến 16." };
+      }
+      if (!Number.isFinite(rawMax) || rawMax < Math.floor(rawMin) || rawMax > 16) {
+        return { ok: false, error: "maxPlayers phải lớn hơn hoặc bằng minPlayers (tối đa 16)." };
+      }
+      minPlayers = Math.floor(rawMin);
+      maxPlayers = Math.floor(rawMax);
+
+      const rawScreenUrl = body.screenUrl !== undefined ? body.screenUrl : existing?.screenUrl;
+      const checkScreen = validateExternalUrl(rawScreenUrl, { allowLocal });
+      if (!checkScreen.ok) {
+        return { ok: false, error: `screenUrl không hợp lệ: ${checkScreen.error}` };
+      }
+      screenUrl = checkScreen.url;
+      controllerUrl = `/universal-controller.html?game=${encodeURIComponent(id)}`;
+      const rawCfg = body.controllerConfig !== undefined ? body.controllerConfig : existing?.controllerConfig;
+      controllerConfig = normalizeControllerConfig(rawCfg, maxPlayers);
+    }
+
+    if (allowDirectPlay) {
+      // Both (true, true): optional playerUrl, defaults to screenUrl when empty/omitted
+      if (body.playerUrl !== undefined) {
+        if (body.playerUrl !== null && String(body.playerUrl).trim() !== "") {
+          const checkPlayer = validateExternalUrl(body.playerUrl, { allowLocal });
+          if (!checkPlayer.ok) {
+            return { ok: false, error: `playerUrl không hợp lệ: ${checkPlayer.error}` };
+          }
+          playerUrl = checkPlayer.url;
+        } else {
+          playerUrl = screenUrl;
+        }
+      } else if (existing?.playerUrl && existing.playerUrl !== existing.screenUrl) {
+        const checkExistingPlayer = validateExternalUrl(existing.playerUrl, { allowLocal });
+        playerUrl = checkExistingPlayer.ok ? checkExistingPlayer.url : screenUrl;
+      } else {
+        playerUrl = screenUrl;
+      }
+      const rawLaunch = body.launchMode !== undefined ? body.launchMode : existing?.launchMode;
+      launchMode = rawLaunch === "new_tab" ? "new_tab" : "iframe";
+    } else {
+      // Controller-only (false, true)
+      playerUrl = null;
+      launchMode = "iframe";
+    }
+  }
+
+  let baseUrl = null;
+  const rawBaseUrl = body.baseUrl !== undefined ? body.baseUrl : existing?.baseUrl;
+  if (rawBaseUrl !== null && rawBaseUrl !== undefined && String(rawBaseUrl).trim() !== "") {
+    const checkBase = validateExternalUrl(String(rawBaseUrl), { allowLocal });
+    if (!checkBase.ok) return { ok: false, error: `baseUrl không hợp lệ: ${checkBase.error}` };
+    baseUrl = checkBase.url;
+  }
+
+  let iconUrl = null;
+  const rawIconUrl = body.iconUrl !== undefined ? body.iconUrl : existing?.iconUrl;
+  if (rawIconUrl !== null && rawIconUrl !== undefined && String(rawIconUrl).trim() !== "") {
+    const checkIcon = validateExternalUrl(String(rawIconUrl), { allowLocal, allowRelative: true });
+    if (!checkIcon.ok) return { ok: false, error: `iconUrl không hợp lệ: ${checkIcon.error}` };
+    iconUrl = checkIcon.url;
+  }
+
+  let backgroundUrl = null;
+  const rawBgUrl = body.backgroundUrl !== undefined ? body.backgroundUrl : existing?.backgroundUrl;
+  if (rawBgUrl !== null && rawBgUrl !== undefined && String(rawBgUrl).trim() !== "") {
+    const checkBg = validateExternalUrl(String(rawBgUrl), { allowLocal, allowRelative: true });
+    if (!checkBg.ok) return { ok: false, error: `backgroundUrl không hợp lệ: ${checkBg.error}` };
+    backgroundUrl = checkBg.url;
+  }
+
+  let translationUrl = null;
+  const rawTransUrl = body.translationUrl !== undefined ? body.translationUrl : existing?.translationUrl;
+  if (rawTransUrl !== null && rawTransUrl !== undefined && String(rawTransUrl).trim() !== "") {
+    const checkTrans = validateExternalUrl(String(rawTransUrl), { allowLocal });
+    if (!checkTrans.ok) return { ok: false, error: `translationUrl không hợp lệ: ${checkTrans.error}` };
+    translationUrl = checkTrans.url;
+  }
+
+  const rawOrientation = body.orientation ?? existing?.orientation ?? controllerConfig?.orientation ?? "landscape";
+  const orientation = rawOrientation === "portrait" ? "portrait" : "landscape";
+  const rawAccent = String(body.accent ?? existing?.accent ?? "#22d3ee").trim();
+  const accent = /^#[0-9a-f]{6}$/i.test(rawAccent) ? rawAccent : "#22d3ee";
+
+  const rawInputModes = body.inputModes !== undefined ? body.inputModes : existing?.inputModes;
+  let inputModes = Array.isArray(rawInputModes)
+    ? [...new Set(rawInputModes.map((m) => String(m)).filter((m) => VALID_INPUT_MODES.has(m)))]
+    : [];
+  if (!inputModes.length) {
+    inputModes = mode === "solo_link" ? ["keyboard", "mouse", "touch"] : ["controller", "touch"];
+  }
+
+  const categoryTag = category === "casual" ? "puzzle" : category;
+  const defaultTags = [
+    categoryTag,
+    mode === "solo_link" ? "single-player" : (playMode === "online" ? "online" : "local"),
+    minPlayers === maxPlayers ? `${minPlayers}P` : `${minPlayers}-${maxPlayers}P`,
+    ...(mode === "generated_controller" ? ["auto-controller"] : []),
+    "external",
+  ];
+  const rawTags = body.tags !== undefined ? body.tags : existing?.tags;
+  let tags = Array.isArray(rawTags)
+    ? [...new Set(rawTags.map((t) => sanitizePlainText(t, 24)).filter(Boolean))].slice(0, 10)
+    : [];
+  if (!tags.length) tags = [...new Set(defaultTags)];
+
+  const allowedOriginsSet = new Set();
+  for (const candidateUrl of [screenUrl, controllerUrl, playerUrl]) {
+    if (candidateUrl && /^https?:\/\//i.test(candidateUrl)) {
+      try {
+        allowedOriginsSet.add(new URL(candidateUrl).origin);
+      } catch {}
+    }
+  }
+  const allowedOrigins = [...allowedOriginsSet];
+
+  const now = Date.now();
+  const record = {
+    id,
+    source: "external",
+    enabled,
+    mode,
+    allowDirectPlay,
+    allowControllerPlay,
+    name,
+    name_i18n: { en: nameEn, vi: nameVi },
+    description,
+    description_i18n: { en: descriptionEn, vi: descriptionVi },
+    author,
+    category,
+    playMode,
+    minPlayers,
+    maxPlayers,
+    orientation,
+    accent,
+    inputModes,
+    tags,
+    baseUrl,
+    screenUrl,
+    controllerUrl,
+    playerUrl,
+    launchMode,
+    iconUrl,
+    backgroundUrl,
+    translationUrl,
+    hasTranslation: Boolean(translationUrl),
+    controllerConfig,
+    allowedOrigins,
+    requiresRoom: allowControllerPlay && !allowDirectPlay,
+    engine: sanitizePlainText(body.engine ?? existing?.engine ?? "external", 32) || "external",
+    createdAt: existing ? Number(existing.createdAt) || now : now,
+    updatedAt: now,
+  };
+  return { ok: true, game: record };
+}
+
+async function probeHtmlSibling(targetUrl, allowLocal) {
+  try {
+    let { response } = await safeExternalFetch(targetUrl, {
+      method: "HEAD",
+      allowLocal,
+      timeoutMs: 3000,
+    });
+    if (response.status === 405 || response.status === 501) {
+      try { response.body?.cancel(); } catch {}
+      ({ response } = await safeExternalFetch(targetUrl, {
+        method: "GET",
+        allowLocal,
+        timeoutMs: 3000,
+      }));
+    }
+    const ct = String(response.headers.get("content-type") || "").toLowerCase();
+    const ok = response.ok && (!ct || ct.includes("text/html") || ct.includes("application/xhtml"));
+    try { response.body?.cancel(); } catch {}
+    return ok ? targetUrl : null;
+  } catch {
+    return null;
+  }
+}
+
+async function probeJsonSibling(targetUrl, allowLocal) {
+  try {
+    const { response } = await safeExternalFetch(targetUrl, {
+      method: "GET",
+      allowLocal,
+      timeoutMs: 3500,
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      try { response.body?.cancel(); } catch {}
+      return null;
+    }
+    const text = await readResponseTextWithLimit(response, 128 * 1024, false);
+    if (!text) return null;
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleProbeLink(request, env, url) {
+  let body;
+  try { body = await request.json(); } catch { body = {}; }
+  const allowLocal = isLocalWorkerRequest(url);
+  const check = validateExternalUrl(body?.url, { allowLocal });
+  if (!check.ok) {
+    return jsonResponse({ error: check.error }, url, 400);
+  }
+
+  let primaryRes;
+  let finalUrl;
+  try {
+    const fetched = await safeExternalFetch(check.url, {
+      method: "GET",
+      allowLocal,
+      timeoutMs: 5000,
+      headers: { Accept: "text/html,application/json;q=0.9,*/*;q=0.8" },
+    });
+    primaryRes = fetched.response;
+    finalUrl = fetched.finalUrl;
+  } catch (err) {
+    return jsonResponse(
+      { error: `Không thể kết nối tới URL: ${err?.message || "Network error"}` },
+      url,
+      502
+    );
+  }
+
+  const finalParsed = new URL(finalUrl);
+  const finalOrigin = finalParsed.origin;
+  const contentType = String(primaryRes.headers.get("content-type") || "");
+  const configuredGameOrigin = parseConfiguredGameOrigin(env);
+  const framingHubUrl = configuredGameOrigin ? new URL(configuredGameOrigin) : url;
+  const framing = analyzeFramingHeaders(primaryRes.headers, finalOrigin, framingHubUrl);
+
+  let htmlMeta = {
+    title: null,
+    description: "",
+    iconUrl: null,
+    backgroundUrl: null,
+    hasGameClient: false,
+    hasUniversalBridge: false,
+  };
+  let primaryManifest = null;
+  const isHtmlPrimary = contentType.toLowerCase().includes("text/html") || contentType.toLowerCase().includes("application/xhtml");
+  const isJsonPrimary = contentType.toLowerCase().includes("application/json") || finalParsed.pathname.toLowerCase().endsWith("/game.json");
+
+  if (isJsonPrimary) {
+    const jsonText = await readResponseTextWithLimit(primaryRes, 128 * 1024, false);
+    if (jsonText) {
+      try {
+        const parsed = JSON.parse(jsonText);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          primaryManifest = parsed;
+        }
+      } catch {}
+    }
+  } else if (isHtmlPrimary) {
+    const htmlSnippet = await readResponseTextWithLimit(primaryRes, 64 * 1024, true);
+    htmlMeta = extractHtmlMetadata(htmlSnippet, finalUrl);
+  } else {
+    try { primaryRes.body?.cancel(); } catch {}
+  }
+
+  const baseDirUrl = deriveBaseDirUrl(finalUrl);
+  const normalizedFinalNoQuery = `${finalParsed.origin}${finalParsed.pathname}`;
+  const gameJsonCandidate = new URL("game.json", baseDirUrl).toString();
+  const screenCandidate = new URL("screen.html", baseDirUrl).toString();
+  const controllerCandidate = new URL("controller.html", baseDirUrl).toString();
+  const playerCandidate = new URL("player.html", baseDirUrl).toString();
+  const translationCandidate = new URL("translation.json", baseDirUrl).toString();
+
+  const [manifestSibling, screenProbe, controllerProbe, playerProbe, translationProbe] = await Promise.all([
+    primaryManifest ? Promise.resolve(primaryManifest) : probeJsonSibling(gameJsonCandidate, allowLocal),
+    normalizedFinalNoQuery === screenCandidate && primaryRes.ok && isHtmlPrimary
+      ? Promise.resolve(screenCandidate)
+      : probeHtmlSibling(screenCandidate, allowLocal),
+    normalizedFinalNoQuery === controllerCandidate && primaryRes.ok && isHtmlPrimary
+      ? Promise.resolve(controllerCandidate)
+      : probeHtmlSibling(controllerCandidate, allowLocal),
+    normalizedFinalNoQuery === playerCandidate && primaryRes.ok && isHtmlPrimary
+      ? Promise.resolve(playerCandidate)
+      : probeHtmlSibling(playerCandidate, allowLocal),
+    probeJsonSibling(translationCandidate, allowLocal).then((obj) => (obj ? translationCandidate : null)),
+  ]);
+
+  let detectedScreen = screenProbe;
+  let detectedController = controllerProbe;
+  let detectedPlayer = playerProbe;
+
+  // Guard against SPA catch-all servers returning 200 text/html for any path
+  if (detectedScreen && detectedController && detectedPlayer) {
+    const bogusProbe = await probeHtmlSibling(
+      new URL("__webgamebase_nonexistent_probe__.html", baseDirUrl).toString(),
+      allowLocal
+    );
+    if (bogusProbe) {
+      detectedScreen = normalizedFinalNoQuery === screenCandidate ? screenCandidate : null;
+      detectedController = normalizedFinalNoQuery === controllerCandidate ? controllerCandidate : null;
+      detectedPlayer = normalizedFinalNoQuery === playerCandidate ? playerCandidate : null;
+    }
+  }
+
+  const manifestData = manifestSibling || null;
+  const resolveManifestUrl = (relOrAbs) => {
+    if (!relOrAbs || typeof relOrAbs !== "string") return null;
+    try {
+      const resolved = new URL(relOrAbs.trim(), baseDirUrl).toString();
+      const v = validateExternalUrl(resolved, { allowLocal });
+      return v.ok ? v.url : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const manifestScreen = resolveManifestUrl(manifestData?.screenUrl);
+  const manifestController = resolveManifestUrl(manifestData?.controllerUrl);
+  const manifestPlayer = resolveManifestUrl(manifestData?.playerUrl);
+  const effectiveScreen = manifestScreen || detectedScreen;
+  const effectiveController = manifestController || detectedController;
+  const effectivePlayer = manifestPlayer || detectedPlayer;
+  const primaryIsHtmlScreen = isHtmlPrimary && primaryRes.ok
+    && normalizedFinalNoQuery !== controllerCandidate
+    && normalizedFinalNoQuery !== playerCandidate;
+  const hasExternalPair = Boolean(effectiveController && (effectiveScreen || primaryIsHtmlScreen));
+
+  let suggestedMode;
+  if (manifestData?.mode && EXTERNAL_GAME_MODES.has(manifestData.mode)) {
+    suggestedMode = manifestData.mode;
+  } else if (!framing.embeddable && !hasExternalPair) {
+    suggestedMode = "solo_link";
+  } else if (hasExternalPair) {
+    suggestedMode = "external_pair";
+  } else if (effectiveScreen && !effectiveController) {
+    suggestedMode = "generated_controller";
+  } else if (effectivePlayer && !effectiveScreen) {
+    suggestedMode = "solo_link";
+  } else if (htmlMeta.hasUniversalBridge || manifestData?.controllerConfig || manifestData?.allowControllerPlay === true) {
+    suggestedMode = "generated_controller";
+  } else {
+    suggestedMode = "solo_link";
+  }
+
+  let suggestedAllowDirectPlay =
+    typeof manifestData?.allowDirectPlay === "boolean"
+      ? manifestData.allowDirectPlay
+      : (suggestedMode === "solo_link" || Boolean(effectivePlayer));
+  let suggestedAllowControllerPlay =
+    typeof manifestData?.allowControllerPlay === "boolean"
+      ? manifestData.allowControllerPlay
+      : (suggestedMode !== "solo_link");
+  if (!suggestedAllowDirectPlay && !suggestedAllowControllerPlay) {
+    suggestedAllowDirectPlay = suggestedMode === "solo_link" || Boolean(effectivePlayer);
+    suggestedAllowControllerPlay = suggestedMode !== "solo_link";
+    if (!suggestedAllowDirectPlay && !suggestedAllowControllerPlay) {
+      suggestedAllowDirectPlay = true;
+    }
+  }
+  if (suggestedAllowDirectPlay && !suggestedAllowControllerPlay) {
+    suggestedMode = "solo_link";
+  } else if (suggestedAllowControllerPlay && suggestedMode === "solo_link") {
+    suggestedMode = hasExternalPair
+      ? "external_pair"
+      : "generated_controller";
+  }
+
+  const pathSeg = finalParsed.pathname.split("/").filter(Boolean).pop() || "";
+  const cleanSeg = pathSeg.replace(/\.[a-z0-9]+$/i, "");
+  const fallbackName = cleanSeg && cleanSeg !== "index" && cleanSeg !== "screen" && cleanSeg !== "player"
+    ? cleanSeg.replace(/[-_]+/g, " ")
+    : finalParsed.hostname.replace(/^www\./, "");
+  const suggestedName = String(manifestData?.name || htmlMeta.title || fallbackName || "External Game").trim().slice(0, 80);
+  const suggestedId = slugifyGameId(manifestData?.id || suggestedName || finalParsed.hostname, "external-game");
+  const suggestedDesc = String(manifestData?.description || htmlMeta.description || "").trim().slice(0, 500);
+  const suggestedCategory = ADMIN_CATEGORIES.has(String(manifestData?.category || ""))
+    ? String(manifestData.category)
+    : "casual";
+  const suggestedMin = suggestedMode === "solo_link"
+    ? 1
+    : Math.max(1, Math.min(16, Number(manifestData?.minPlayers) || 1));
+  const suggestedMax = suggestedMode === "solo_link"
+    ? 1
+    : Math.max(
+        suggestedMin,
+        Math.min(16, Number(manifestData?.maxPlayers) || (suggestedMode === "external_pair" ? 4 : 2))
+      );
+
+  const suggestedIcon = resolveManifestUrl(manifestData?.iconUrl || manifestData?.icon)
+    || (htmlMeta.iconUrl && validateExternalUrl(htmlMeta.iconUrl, { allowLocal }).ok ? htmlMeta.iconUrl : null);
+  const suggestedBg = resolveManifestUrl(manifestData?.backgroundUrl || manifestData?.background || manifestData?.cover)
+    || (htmlMeta.backgroundUrl && validateExternalUrl(htmlMeta.backgroundUrl, { allowLocal }).ok ? htmlMeta.backgroundUrl : null);
+  const suggestedTranslation = resolveManifestUrl(manifestData?.translationUrl) || translationProbe || null;
+
+  const suggestedScreenUrl = suggestedMode === "solo_link"
+    ? null
+    : (effectiveScreen || (isJsonPrimary ? null : finalUrl));
+  const suggestedControllerUrl = suggestedMode === "external_pair"
+    ? effectiveController
+    : (suggestedMode === "generated_controller"
+        ? `/universal-controller.html?game=${encodeURIComponent(suggestedId)}`
+        : null);
+  const suggestedPlayerUrl = suggestedAllowDirectPlay
+    ? (effectivePlayer || (suggestedMode === "solo_link" ? (effectiveScreen || (isJsonPrimary ? null : finalUrl)) : suggestedScreenUrl))
+    : null;
+  const suggestedControllerConfig = suggestedMode === "generated_controller"
+    ? normalizeControllerConfig(manifestData?.controllerConfig, suggestedMax)
+    : null;
+
+  const rawManifestPlayMode = String(manifestData?.playMode || "").trim();
+  const suggestedPlayMode = suggestedMode === "solo_link"
+    ? "offline"
+    : (rawManifestPlayMode === "same_room" || rawManifestPlayMode === "online"
+        ? rawManifestPlayMode
+        : "same_room");
+  const suggestedTags = Array.isArray(manifestData?.tags)
+    ? [...new Set(manifestData.tags.map((t) => sanitizePlainText(t, 24)).filter(Boolean))].slice(0, 10)
+    : [];
+  const suggestedInputModes = Array.isArray(manifestData?.inputModes)
+    ? [...new Set(manifestData.inputModes.map((m) => String(m)).filter((m) => VALID_INPUT_MODES.has(m)))]
+    : [];
+
+  const detectedFiles = {
+    gameJson: Boolean(manifestData),
+    screenHtml: effectiveScreen || null,
+    controllerHtml: effectiveController || null,
+    playerHtml: effectivePlayer || null,
+    translationJson: suggestedTranslation,
+  };
+
+  const probe = {
+    url: check.url,
+    finalUrl,
+    origin: finalOrigin,
+    baseUrl: baseDirUrl,
+    status: primaryRes.status,
+    ok: primaryRes.ok,
+    contentType,
+    title: htmlMeta.title,
+    xFrameOptions: framing.xFrameOptions,
+    csp: framing.csp,
+    frameAncestors: framing.frameAncestors,
+    cspFrameAncestors: framing.frameAncestors,
+    embeddable: framing.embeddable,
+    embedReason: framing.embedReason,
+    embedBlockReason: framing.embedReason,
+    hasGameClient: htmlMeta.hasGameClient,
+    hasUniversalBridge: htmlMeta.hasUniversalBridge,
+    detected: detectedFiles,
+    detectedFiles,
+  };
+
+  const suggested = {
+    id: suggestedId,
+    source: "external",
+    mode: suggestedMode,
+    allowDirectPlay: suggestedAllowDirectPlay,
+    allowControllerPlay: suggestedAllowControllerPlay,
+    requiresRoom: suggestedAllowControllerPlay && !suggestedAllowDirectPlay,
+    name: suggestedName,
+    name_i18n: {
+      en: String(manifestData?.name_i18n?.en || suggestedName).trim().slice(0, 80),
+      vi: String(manifestData?.name_i18n?.vi || suggestedName).trim().slice(0, 80),
+    },
+    description: suggestedDesc,
+    description_i18n: {
+      en: String(manifestData?.description_i18n?.en || suggestedDesc).trim().slice(0, 500),
+      vi: String(manifestData?.description_i18n?.vi || suggestedDesc).trim().slice(0, 500),
+    },
+    author: String(manifestData?.author || finalParsed.hostname).trim().slice(0, 80),
+    category: suggestedCategory,
+    playMode: suggestedPlayMode,
+    minPlayers: suggestedMin,
+    maxPlayers: suggestedMax,
+    orientation: manifestData?.orientation === "portrait" ? "portrait" : (suggestedControllerConfig?.orientation || "landscape"),
+    accent: /^#[0-9a-f]{6}$/i.test(String(manifestData?.accent || "")) ? String(manifestData.accent) : "#22d3ee",
+    inputModes: suggestedInputModes,
+    tags: suggestedTags,
+    baseUrl: baseDirUrl,
+    screenUrl: suggestedScreenUrl,
+    controllerUrl: suggestedControllerUrl,
+    playerUrl: suggestedPlayerUrl,
+    launchMode: framing.embeddable ? "iframe" : "new_tab",
+    iconUrl: suggestedIcon,
+    backgroundUrl: suggestedBg,
+    translationUrl: suggestedTranslation,
+    hasTranslation: Boolean(suggestedTranslation),
+    controllerConfig: suggestedControllerConfig,
+  };
+
+  return jsonResponse({ ok: true, probe, suggested }, url, 200);
+}
+
+async function handleCreateExternalGame(request, env, url) {
+  let body;
+  try { body = await request.json(); } catch {
+    return jsonResponse({ error: "Không đọc được JSON payload." }, url, 400);
+  }
+  const built = buildExternalGameRecord(body, { allowLocal: isLocalWorkerRequest(url) });
+  if (!built.ok) {
+    return jsonResponse({ error: built.error }, url, 400);
+  }
+  const game = built.game;
+
+  const staticResponse = await fetchStaticAsset(env, "/api/games.json");
+  const staticManifest = staticResponse.ok ? await staticResponse.json() : { games: [] };
+  if ((staticManifest.games || []).some((item) => item.id === game.id)) {
+    return jsonResponse({ error: "ID này đã được dùng bởi game có sẵn." }, url, 409);
+  }
+
+  const existing = await getAdminStore(env).getAdminGame(game.id);
+  if (existing) {
+    return jsonResponse({ error: "ID này đã tồn tại. Hãy dùng chức năng cập nhật (PUT) hoặc chọn ID khác." }, url, 409);
+  }
+
+  const saved = await getAdminStore(env).saveAdminGame(game);
+  return jsonResponse({ ok: true, game: saved?.game || game }, url, 201);
+}
+
+async function handleUpdateExternalGame(request, env, url, id) {
+  const existing = await getAdminStore(env).getAdminGame(id);
+  if (!existing) {
+    return jsonResponse({ error: "Không tìm thấy game." }, url, 404);
+  }
+  if (existing.source !== "external") {
+    return jsonResponse({ error: "Chỉ hỗ trợ cập nhật game external qua API này." }, url, 400);
+  }
+  let body;
+  try { body = await request.json(); } catch {
+    return jsonResponse({ error: "Không đọc được JSON payload." }, url, 400);
+  }
+  const built = buildExternalGameRecord(body, {
+    allowLocal: isLocalWorkerRequest(url),
+    existing,
+  });
+  if (!built.ok) {
+    return jsonResponse({ error: built.error }, url, 400);
+  }
+  const saved = await getAdminStore(env).saveAdminGame(built.game);
+  return jsonResponse({ ok: true, game: saved?.game || built.game }, url, 200);
 }
 
 function safeUploadedPath(raw) {
@@ -499,6 +1875,26 @@ function safeUploadedPath(raw) {
   if (!path || path.length > 240 || path.split("/").some((part) => !part || part === "." || part === "..")) return "";
   if (path.split("/").some((part) => part.startsWith("."))) return "";
   return path;
+}
+
+function getWorkerRole(env) {
+  const raw = String(env?.WORKER_ROLE || "all").trim().toLowerCase();
+  if (raw === "web" || raw === "admin" || raw === "all") return raw;
+  return "all";
+}
+
+function parseConfiguredGameOrigin(env) {
+  const raw = String(env?.GAME_PUBLIC_ORIGIN || "").trim().replace(/\/+$/, "");
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (parsed.pathname !== "/" || parsed.search || parsed.hash) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
 }
 
 function getAdminStore(env) {
@@ -519,7 +1915,18 @@ async function handleAdminApi(request, env, url) {
   const { pathname } = url;
   const method = request.method.toUpperCase();
   if (method === "GET" && pathname === "/api/admin/session") {
-    return jsonResponse({ configured: String(env.ADMIN_PASSWORD || "").length >= 8, authenticated: await hasAdminSession(request, env) }, url);
+    const workerRole = getWorkerRole(env);
+    const gameOrigin = parseConfiguredGameOrigin(env) || url.origin;
+    return jsonResponse(
+      {
+        authenticated: await hasAdminSession(request, env),
+        configured: String(env.ADMIN_PASSWORD || "").length >= 8,
+        gameOrigin,
+        r2Enabled: Boolean(env.GAME_ASSETS),
+        workerRole,
+      },
+      url
+    );
   }
 
   if (method === "POST" && pathname === "/api/admin/login") {
@@ -532,23 +1939,39 @@ async function handleAdminApi(request, env, url) {
     if (supplied.length > 256 || supplied !== secret) return jsonResponse({ error: "Mật khẩu admin không đúng." }, url, 401);
     const expiry = Math.floor(Date.now() / 1000) + ADMIN_SESSION_SECONDS;
     const signature = await signAdminExpiry(secret, expiry);
-    const headers = new Headers({ "Set-Cookie": `${ADMIN_COOKIE_NAME}=${expiry}.${signature}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${ADMIN_SESSION_SECONDS}` });
+    const secureAttr = url.protocol === "https:" ? "; Secure" : "";
+    const headers = new Headers({ "Set-Cookie": `${ADMIN_COOKIE_NAME}=${expiry}.${signature}; Path=/; HttpOnly${secureAttr}; SameSite=Strict; Max-Age=${ADMIN_SESSION_SECONDS}` });
     return jsonResponse({ ok: true }, url, 200, Object.fromEntries(headers.entries()));
   }
 
   if (method === "POST" && pathname === "/api/admin/logout") {
-    return jsonResponse({ ok: true }, url, 200, { "Set-Cookie": `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
+    const secureAttr = url.protocol === "https:" ? "; Secure" : "";
+    return jsonResponse({ ok: true }, url, 200, { "Set-Cookie": `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly${secureAttr}; SameSite=Strict; Max-Age=0` });
   }
 
   if (!(await hasAdminSession(request, env))) return jsonResponse({ error: "Cần đăng nhập admin." }, url, 401);
   if (!isSameOriginMutation(request, url) && method !== "GET") return jsonResponse({ error: "Origin not allowed" }, url, 403);
+
+  if (method === "POST" && pathname === "/api/admin/probe-link") {
+    return handleProbeLink(request, env, url);
+  }
 
   if (method === "GET" && pathname === "/api/admin/games") {
     return jsonResponse({ games: await getAdminStore(env).listAdminGames() }, url);
   }
 
   if (method === "POST" && pathname === "/api/admin/games") {
-    if (!env.GAME_ASSETS) return jsonResponse({ error: "R2 binding GAME_ASSETS chưa được cấu hình." }, url, 503);
+    const contentType = String(request.headers.get("Content-Type") || "").toLowerCase();
+    if (contentType.includes("application/json")) {
+      return handleCreateExternalGame(request, env, url);
+    }
+    if (!env.GAME_ASSETS) {
+      return jsonResponse(
+        { error: "Upload R2 chưa được bật trên Worker này. Hãy dùng tab Thêm bằng Link (URL)." },
+        url,
+        400
+      );
+    }
     const contentLength = Number(request.headers.get("Content-Length") || 0);
     if (contentLength > 30 * 1024 * 1024) return jsonResponse({ error: "Gói game vượt giới hạn upload 30 MB." }, url, 413);
     let form;
@@ -562,6 +1985,20 @@ async function handleAdminApi(request, env, url) {
     const minPlayers = Math.max(1, Math.min(16, Number(form.get("minPlayers")) || 1));
     const maxPlayers = Math.max(minPlayers, Math.min(16, Number(form.get("maxPlayers")) || minPlayers));
     const enabled = form.get("enabled") === "true";
+    const hasCapFields = form.has("allowDirectPlay") || form.has("allowControllerPlay");
+    const allowDirectPlay = hasCapFields
+      ? String(form.get("allowDirectPlay") || "").trim().toLowerCase() === "true"
+      : maxPlayers < 2;
+    const allowControllerPlay = hasCapFields
+      ? String(form.get("allowControllerPlay") || "").trim().toLowerCase() === "true"
+      : maxPlayers >= 2;
+    if (!allowDirectPlay && !allowControllerPlay) {
+      return jsonResponse(
+        { error: "Phải chọn ít nhất một chế độ: Chơi trực tiếp hoặc Chơi tay cầm." },
+        url,
+        400
+      );
+    }
     if (!uploadedGameIdIsValid(id) || !name || !ADMIN_CATEGORIES.has(category) || !["offline", "same_room", "online"].includes(playMode)) {
       return jsonResponse({ error: "Thông tin game không hợp lệ." }, url, 400);
     }
@@ -590,15 +2027,16 @@ async function handleAdminApi(request, env, url) {
     try { sourceManifest = JSON.parse(await manifestFile.text()); } catch { return jsonResponse({ error: "game.json không phải JSON hợp lệ." }, url, 400); }
     if (sourceManifest.id && String(sourceManifest.id).toLowerCase() !== id) return jsonResponse({ error: "ID trong game.json phải trùng ID nhập trên form." }, url, 400);
 
-    const requiresRoom = maxPlayers >= 2;
     const hasStandalonePlayer = byPath.has("player.html");
-    const hasRoomBundle = byPath.has("screen.html") && byPath.has("controller.html");
-    if (requiresRoom && !hasRoomBundle) {
-      return jsonResponse({ error: "Game từ 2 người trở lên phải có screen.html và controller.html để trình duyệt làm screen và điện thoại làm controller." }, url, 400);
+    const hasScreenHtml = byPath.has("screen.html");
+    const hasRoomBundle = hasScreenHtml && byPath.has("controller.html");
+    if (allowControllerPlay && !hasRoomBundle) {
+      return jsonResponse({ error: "Chế độ Chơi tay cầm phải có screen.html và controller.html để trình duyệt làm screen và điện thoại làm controller." }, url, 400);
     }
-    if (!requiresRoom && !hasStandalonePlayer) {
-      return jsonResponse({ error: "Game một người cần có player.html để chơi trực tiếp trên trình duyệt." }, url, 400);
+    if (allowDirectPlay && !hasStandalonePlayer && !hasScreenHtml) {
+      return jsonResponse({ error: "Chế độ Chơi trực tiếp cần có player.html hoặc screen.html." }, url, 400);
     }
+    const requiresRoom = allowControllerPlay && !allowDirectPlay;
 
     const staticResponse = await fetchStaticAsset(env, "/api/games.json");
     const staticManifest = staticResponse.ok ? await staticResponse.json() : { games: [] };
@@ -615,15 +2053,20 @@ async function handleAdminApi(request, env, url) {
       accent: /^#[0-9a-f]{6}$/i.test(String(sourceManifest.accent || "")) ? sourceManifest.accent : "#22d3ee",
       iconUrl: byPath.has(iconPath) ? `/games/${encodeURIComponent(id)}/${iconPath.split("/").map(encodeURIComponent).join("/")}` : null,
       backgroundUrl: byPath.has(coverPath) ? `/games/${encodeURIComponent(id)}/${coverPath.split("/").map(encodeURIComponent).join("/")}` : null,
-      tags: [categoryTag, requiresRoom ? (playMode === "online" ? "online" : "local") : "single-player", `${minPlayers}-${maxPlayers}P`],
+      tags: [categoryTag, allowControllerPlay ? (playMode === "online" ? "online" : "local") : "single-player", `${minPlayers}-${maxPlayers}P`],
       category, playMode, source: "uploaded", engine: String(sourceManifest.engine || "html5"),
+      allowDirectPlay,
+      allowControllerPlay,
       requiresRoom,
       inputModes: [...new Set(form.getAll("inputModes").map((mode) => String(mode)).filter((mode) => ["keyboard", "mouse", "touch", "controller"].includes(mode)))],
       hasTranslation: byPath.has("translation.json"),
-      // player.html is only exposed as a direct entry point for single-player games.
-      playerUrl: !requiresRoom && hasStandalonePlayer ? `/games/${encodeURIComponent(id)}/player.html` : null,
-      screenUrl: hasRoomBundle ? `/games/${encodeURIComponent(id)}/screen.html` : null,
-      controllerUrl: hasRoomBundle ? `/games/${encodeURIComponent(id)}/controller.html` : null,
+      playerUrl: allowDirectPlay
+        ? (hasStandalonePlayer
+            ? `/games/${encodeURIComponent(id)}/player.html`
+            : `/games/${encodeURIComponent(id)}/screen.html`)
+        : null,
+      screenUrl: allowControllerPlay ? `/games/${encodeURIComponent(id)}/screen.html` : null,
+      controllerUrl: allowControllerPlay ? `/games/${encodeURIComponent(id)}/controller.html` : null,
       enabled, createdAt: Date.now(), updatedAt: Date.now(),
     };
 
@@ -647,7 +2090,17 @@ async function handleAdminApi(request, env, url) {
 
   const match = pathname.match(/^\/api\/admin\/games\/([^/]+)(?:\/(status))?$/);
   if (match) {
-    const id = decodeURIComponent(match[1]);
+    let id;
+    try { id = decodeURIComponent(match[1]); } catch {
+      return jsonResponse({ error: "ID không hợp lệ." }, url, 400);
+    }
+    if (method === "GET" && !match[2]) {
+      const game = await getAdminStore(env).getAdminGame(id);
+      return game ? jsonResponse({ ok: true, game }, url) : jsonResponse({ error: "Không tìm thấy game." }, url, 404);
+    }
+    if (method === "PUT" && !match[2]) {
+      return handleUpdateExternalGame(request, env, url, id);
+    }
     if (method === "PATCH" && match[2] === "status") {
       let body;
       try { body = await request.json(); } catch { body = {}; }
@@ -656,9 +2109,13 @@ async function handleAdminApi(request, env, url) {
       return result ? jsonResponse({ ok: true, enabled }, url) : jsonResponse({ error: "Không tìm thấy game." }, url, 404);
     }
     if (method === "DELETE" && !match[2]) {
+      const existing = await getAdminStore(env).getAdminGame(id);
+      if (!existing) return jsonResponse({ error: "Không tìm thấy game." }, url, 404);
       const result = await getAdminStore(env).deleteAdminGame(id);
       if (!result) return jsonResponse({ error: "Không tìm thấy game." }, url, 404);
-      if (env.GAME_ASSETS) await deleteUploadedGameAssets(env.GAME_ASSETS, id);
+      if (existing.source !== "external" && env.GAME_ASSETS) {
+        await deleteUploadedGameAssets(env.GAME_ASSETS, id);
+      }
       return jsonResponse({ ok: true }, url);
     }
   }
@@ -708,7 +2165,7 @@ function extractLanguageTranslations(raw, lang) {
   return flat;
 }
 
-async function loadGameTranslations(env, gameId, language) {
+async function loadGameTranslations(env, gameId, language, options = {}) {
   if (!gameId) return {};
   const cleanId = String(gameId).trim();
   if (!cleanId || cleanId.includes("..") || cleanId.includes("/") || cleanId.includes("\\")) {
@@ -730,12 +2187,34 @@ async function loadGameTranslations(env, gameId, language) {
 
   try {
     const game = await getAdminStore(env).getAdminGame(cleanId);
-    if (game?.enabled && env.GAME_ASSETS) {
-      const object = await env.GAME_ASSETS.get(`games/${cleanId}/translation.json`);
-      if (object) return extractLanguageTranslations(await object.json(), lang);
+    if (game?.enabled) {
+      if (game.source === "external" && game.translationUrl) {
+        const allowLocal = Boolean(options.allowLocal);
+        const check = validateExternalUrl(game.translationUrl, { allowLocal });
+        if (check.ok) {
+          const { response } = await safeExternalFetch(check.url, {
+            method: "GET",
+            allowLocal,
+            timeoutMs: 4000,
+            headers: { Accept: "application/json" },
+          });
+          if (response.ok) {
+            const text = await readResponseTextWithLimit(response, 256 * 1024, false);
+            if (text) {
+              const raw = JSON.parse(text);
+              return extractLanguageTranslations(raw, lang);
+            }
+          } else {
+            try { response.body?.cancel(); } catch {}
+          }
+        }
+      } else if (game.source !== "external" && env.GAME_ASSETS) {
+        const object = await env.GAME_ASSETS.get(`games/${cleanId}/translation.json`);
+        if (object) return extractLanguageTranslations(await object.json(), lang);
+      }
     }
   } catch {
-    // An uploaded game without translations can still run normally.
+    // An uploaded or external game without translations can still run normally.
   }
 
   // Fallback legacy paths: translations/<lang>.json or translations.json
@@ -1292,31 +2771,51 @@ export class PlatformStoreDO extends DurableObject {
     };
   }
 
+  _hydrateAdminGameRow(row) {
+    const meta = JSON.parse(row.metadata);
+    const hydrated = {
+      ...meta,
+      enabled: Boolean(row.enabled),
+      createdAt: Number(row.created_at) || Number(meta.createdAt) || 0,
+      updatedAt: Number(row.updated_at) || Number(meta.updatedAt) || 0,
+    };
+    if (hydrated.source === "external") {
+      hydrated.mode = hydrated.mode || "solo_link";
+      hydrated.baseUrl = hydrated.baseUrl ?? null;
+      hydrated.screenUrl = hydrated.screenUrl ?? null;
+      hydrated.controllerUrl = hydrated.controllerUrl ?? null;
+      hydrated.playerUrl = hydrated.playerUrl ?? null;
+      hydrated.launchMode = hydrated.launchMode === "new_tab" ? "new_tab" : "iframe";
+      hydrated.translationUrl = hydrated.translationUrl ?? null;
+      hydrated.hasTranslation = Boolean(hydrated.translationUrl);
+      hydrated.controllerConfig = hydrated.controllerConfig ?? null;
+      hydrated.allowedOrigins = Array.isArray(hydrated.allowedOrigins) ? hydrated.allowedOrigins : [];
+    }
+    return hydrateGameCapabilities(hydrated);
+  }
+
   async listAdminGames() {
     return this.sql.exec(
       "SELECT metadata, enabled, created_at, updated_at FROM admin_games ORDER BY updated_at DESC"
-    ).toArray().map((row) => ({
-      ...JSON.parse(row.metadata),
-      enabled: Boolean(row.enabled),
-      createdAt: Number(row.created_at) || 0,
-      updatedAt: Number(row.updated_at) || 0,
-    }));
+    ).toArray().map((row) => this._hydrateAdminGameRow(row));
   }
 
   async getAdminGame(id) {
     const rows = this.sql.exec("SELECT metadata, enabled, created_at, updated_at FROM admin_games WHERE id = ?", id).toArray();
     if (!rows.length) return null;
-    const row = rows[0];
-    return {
-      ...JSON.parse(row.metadata),
-      enabled: Boolean(row.enabled),
-      createdAt: Number(row.created_at) || 0,
-      updatedAt: Number(row.updated_at) || 0,
-    };
+    return this._hydrateAdminGameRow(rows[0]);
   }
 
   async saveAdminGame(game) {
     const now = Date.now();
+    const createdAt = Number(game.createdAt) || now;
+    const updatedAt = now;
+    const stored = hydrateGameCapabilities({
+      ...game,
+      enabled: Boolean(game.enabled),
+      createdAt,
+      updatedAt,
+    });
     this.sql.exec(
       `INSERT INTO admin_games (id, metadata, enabled, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?)
@@ -1324,13 +2823,13 @@ export class PlatformStoreDO extends DurableObject {
          metadata = excluded.metadata,
          enabled = excluded.enabled,
          updated_at = excluded.updated_at`,
-      game.id,
-      JSON.stringify(game),
-      game.enabled ? 1 : 0,
-      Number(game.createdAt) || now,
-      now
+      stored.id,
+      JSON.stringify(stored),
+      stored.enabled ? 1 : 0,
+      createdAt,
+      updatedAt
     );
-    return { ok: true };
+    return { ok: true, game: stored };
   }
 
   async setAdminGameEnabled(id, enabled) {
@@ -1353,9 +2852,6 @@ export class PlatformStoreDO extends DurableObject {
 export class GameRoomDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.ctx.setWebSocketAutoResponse(
-      new WebSocketRequestResponsePair("ping", "pong")
-    );
     this._room = null;
     this._roomLoaded = false;
     this.rateWindows = new Map();
@@ -1376,6 +2872,9 @@ export class GameRoomDO extends DurableObject {
   }
 
   async _saveRoom(room) {
+    if (room) {
+      room.lastActivityAt = Date.now();
+    }
     this._room = room;
     this._roomLoaded = true;
     if (room) {
@@ -1399,7 +2898,7 @@ export class GameRoomDO extends DurableObject {
     for (const sock of this.ctx.getWebSockets()) {
       if (excludeWs && sock === excludeWs) continue;
       const att = sock.deserializeAttachment();
-      if (!att || att.disconnected) continue;
+      if (!att || att.disconnected || att.superseded) continue;
       if (att.deviceId === null || att.deviceId === undefined) continue;
       if (excludeDeviceId !== null && att.deviceId === excludeDeviceId) continue;
       try {
@@ -1414,7 +2913,7 @@ export class GameRoomDO extends DurableObject {
     const payload = JSON.stringify(msg);
     for (const sock of this.ctx.getWebSockets()) {
       const att = sock.deserializeAttachment();
-      if (!att || att.disconnected) continue;
+      if (!att || att.disconnected || att.superseded) continue;
       if (att.deviceId === targetDeviceId) {
         try {
           sock.send(payload);
@@ -1431,24 +2930,79 @@ export class GameRoomDO extends DurableObject {
     for (const sock of this.ctx.getWebSockets()) {
       if (excludeWs && sock === excludeWs) continue;
       const att = sock.deserializeAttachment();
-      if (att && !att.disconnected && att.role === "screen" && att.deviceId === 0) {
+      if (
+        att &&
+        !att.disconnected &&
+        !att.superseded &&
+        att.role === "screen" &&
+        att.deviceId === 0
+      ) {
         return true;
       }
     }
     return false;
   }
 
-  _getOrderedControllerIds(room) {
+  _isScreenInGrace(room, now = Date.now()) {
+    return Boolean(
+      room &&
+      typeof room.screenOfflineSince === "number" &&
+      room.screenOfflineSince > 0 &&
+      now - room.screenOfflineSince < SCREEN_GRACE_MS
+    );
+  }
+
+  _isDeviceInGrace(dev, now = Date.now()) {
+    return Boolean(
+      dev &&
+      typeof dev.offlineSince === "number" &&
+      dev.offlineSince > 0 &&
+      now - dev.offlineSince < CONTROLLER_GRACE_MS
+    );
+  }
+
+  _hasAnyActiveSockets(excludeWs = null) {
+    for (const sock of this.ctx.getWebSockets()) {
+      if (excludeWs && sock === excludeWs) continue;
+      const att = sock.deserializeAttachment();
+      if (att && !att.disconnected && !att.superseded) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _isControllerOccupied(room, deviceId, now = Date.now(), excludeWs = null) {
+    if (!room || !Array.isArray(room.devices)) return false;
+    const dev = room.devices[deviceId];
+    if (!dev) return false;
+    if (this._hasActiveDevice(deviceId, excludeWs)) return true;
+    return this._isDeviceInGrace(dev, now);
+  }
+
+  _getOrderedControllerIds(room, now = Date.now()) {
+    if (!room || !Array.isArray(room.devices)) return [];
     const active = new Set();
     for (const sock of this.ctx.getWebSockets()) {
       const att = sock.deserializeAttachment();
-      if (att && !att.disconnected && att.role === "controller" && att.deviceId >= 1) {
+      if (
+        att &&
+        !att.disconnected &&
+        !att.superseded &&
+        att.role === "controller" &&
+        typeof att.deviceId === "number" &&
+        att.deviceId >= 1
+      ) {
         active.add(att.deviceId);
       }
     }
     const ids = [];
     for (let i = 1; i < room.devices.length; i++) {
-      if (room.devices[i] && active.has(i)) ids.push(i);
+      const dev = room.devices[i];
+      if (!dev) continue;
+      if (active.has(i) || this._isDeviceInGrace(dev, now)) {
+        ids.push(i);
+      }
     }
     return ids;
   }
@@ -1470,40 +3024,104 @@ export class GameRoomDO extends DurableObject {
     for (const sock of this.ctx.getWebSockets()) {
       if (excludeWs && sock === excludeWs) continue;
       const att = sock.deserializeAttachment();
-      if (att && !att.disconnected && att.deviceId === deviceId) {
+      if (att && !att.disconnected && !att.superseded && att.deviceId === deviceId) {
         return true;
       }
     }
     return false;
   }
 
-  _getActiveControllerCount() {
-    let count = 0;
+  _getActiveControllerCount(excludeWs = null) {
+    const activeIds = new Set();
     for (const sock of this.ctx.getWebSockets()) {
+      if (excludeWs && sock === excludeWs) continue;
       const att = sock.deserializeAttachment();
       if (
         att &&
         !att.disconnected &&
+        !att.superseded &&
         att.role === "controller" &&
         typeof att.deviceId === "number" &&
         att.deviceId >= 1
       ) {
+        activeIds.add(att.deviceId);
+      }
+    }
+    return activeIds.size;
+  }
+
+  _getGraceControllerCount(room, now = Date.now(), excludeWs = null) {
+    if (!room || !Array.isArray(room.devices)) return 0;
+    let count = 0;
+    for (let i = 1; i < room.devices.length; i++) {
+      const dev = room.devices[i];
+      if (!dev) continue;
+      if (this._hasActiveDevice(i, excludeWs)) continue;
+      if (this._isDeviceInGrace(dev, now)) count++;
+    }
+    return count;
+  }
+
+  _getOccupiedControllerCount(room, now = Date.now(), excludeWs = null) {
+    if (!room || !Array.isArray(room.devices)) return 0;
+    let count = 0;
+    for (let i = 1; i < room.devices.length; i++) {
+      if (this._isControllerOccupied(room, i, now, excludeWs)) {
         count++;
       }
     }
     return count;
   }
 
-  _computeMasterControllerId(room) {
+  _computeMasterControllerId(room, now = Date.now()) {
     if (!room || !Array.isArray(room.devices)) return undefined;
-    let firstCtrl = undefined;
+    let firstActive = undefined;
+    let firstGrace = undefined;
+    let gracePremium = undefined;
     for (let i = 1; i < room.devices.length; i++) {
       const dev = room.devices[i];
-      if (!dev || !this._hasActiveDevice(i)) continue;
-      if (dev.premium) return i;
-      if (firstCtrl === undefined) firstCtrl = i;
+      if (!dev) continue;
+      if (this._hasActiveDevice(i)) {
+        if (dev.premium) return i;
+        if (firstActive === undefined) firstActive = i;
+      } else if (this._isDeviceInGrace(dev, now)) {
+        if (dev.premium && gracePremium === undefined) gracePremium = i;
+        if (firstGrace === undefined) firstGrace = i;
+      }
     }
-    return firstCtrl;
+    if (firstActive !== undefined) return firstActive;
+    return gracePremium !== undefined ? gracePremium : firstGrace;
+  }
+
+  _supersedeSocketsForDevice(targetDeviceId, keepWs, role = null) {
+    for (const sock of this.ctx.getWebSockets()) {
+      if (sock === keepWs) continue;
+      const other = sock.deserializeAttachment();
+      if (!other || other.disconnected || other.superseded) continue;
+      if (role && other.role !== role) continue;
+      if (other.deviceId === targetDeviceId) {
+        sock.serializeAttachment({ ...other, superseded: true, disconnected: true });
+        this.rateWindows.delete(other.socketId);
+        try {
+          sock.close(4001, "Superseded");
+        } catch {}
+      }
+    }
+  }
+
+  async _ensureAlarmScheduled(now = Date.now()) {
+    let existing = null;
+    try {
+      if (typeof this.ctx.storage.getAlarm === "function") {
+        existing = await this.ctx.storage.getAlarm();
+      }
+    } catch {
+      existing = null;
+    }
+    const target = now + ALARM_INTERVAL_MS;
+    if (existing === null || existing === undefined || existing <= now || existing > target) {
+      await this.ctx.storage.setAlarm(target);
+    }
   }
 
   _checkMessageRateLimit(socketId) {
@@ -1531,7 +3149,7 @@ export class GameRoomDO extends DurableObject {
   // RPC helper used by Worker HTTP router to check room availability / liveness
   async isScreenActive() {
     const room = await this._loadRoom();
-    return Boolean(room && this._hasActiveScreen());
+    return Boolean(room && (this._hasActiveScreen() || this._isScreenInGrace(room)));
   }
 
   async fetch(request) {
@@ -1543,6 +3161,7 @@ export class GameRoomDO extends DurableObject {
     const rawCode = String(url.searchParams.get("room") || "").replace(/\D+/g, "");
     const role = url.searchParams.get("role") === "screen" ? "screen" : "controller";
     const clientIp = request.headers.get("X-Client-IP") || "127.0.0.1";
+    const isLocal = request.headers.get("X-Worker-Local") === "1";
 
     if (!/^\d{6}$/.test(rawCode)) {
       return new Response("Invalid room code", { status: 400 });
@@ -1551,6 +3170,7 @@ export class GameRoomDO extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     const socketId = crypto.randomUUID();
+    const now = Date.now();
 
     this.ctx.acceptWebSocket(server, [role, socketId]);
     server.serializeAttachment({
@@ -1558,11 +3178,13 @@ export class GameRoomDO extends DurableObject {
       deviceId: null,
       rawCode,
       clientIp,
+      isLocal,
       socketId,
-      lastHeartbeatAt: Date.now(),
+      lastHeartbeatAt: now,
       disconnected: false,
+      superseded: false,
     });
-    await this.ctx.storage.setAlarm(Date.now() + 1000);
+    await this._ensureAlarmScheduled(now);
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -1583,6 +3205,19 @@ export class GameRoomDO extends DurableObject {
       return;
     }
 
+    let att = ws.deserializeAttachment();
+    if (!att || att.disconnected || att.superseded) return;
+
+    // Refresh liveness timestamp on EVERY inbound message
+    const now = Date.now();
+    att = { ...att, lastHeartbeatAt: now };
+    ws.serializeAttachment(att);
+
+    if (message === "ping") {
+      try { ws.send("pong"); } catch {}
+      return;
+    }
+
     let msg;
     try {
       msg = JSON.parse(message);
@@ -1591,18 +3226,8 @@ export class GameRoomDO extends DurableObject {
     }
     if (!msg || typeof msg !== "object") return;
 
-    const att = ws.deserializeAttachment();
-    if (!att || att.disconnected) return;
-
-    if (message === "ping") {
-      ws.serializeAttachment({ ...att, lastHeartbeatAt: Date.now() });
-      try { ws.send("pong"); } catch {}
-      return;
-    }
-
     switch (msg.type) {
       case "heartbeat": {
-        ws.serializeAttachment({ ...att, lastHeartbeatAt: Date.now() });
         try { ws.send("pong"); } catch {}
         break;
       }
@@ -1612,6 +3237,33 @@ export class GameRoomDO extends DurableObject {
           t0: msg.t0,
           serverTime: Date.now(),
         });
+        break;
+      }
+
+      case "leave_room": {
+        const freshAtt = ws.deserializeAttachment();
+        if (!freshAtt || freshAtt.disconnected || freshAtt.superseded) return;
+        ws.serializeAttachment({ ...freshAtt, disconnected: true, explicitLeave: true });
+        this.rateWindows.delete(freshAtt.socketId);
+        try {
+          ws.close(1000, "Left room");
+        } catch {}
+
+        if (freshAtt.deviceId === null || freshAtt.deviceId === undefined) return;
+        const room = await this._loadRoom();
+        if (!room) return;
+
+        if (freshAtt.role === "screen" && freshAtt.deviceId === 0) {
+          if (this._hasActiveScreen(ws)) return;
+          await this._finalizeScreenDisconnect(room, ws, "left_room");
+        } else if (freshAtt.deviceId >= 1) {
+          if (this._hasActiveDevice(freshAtt.deviceId, ws)) return;
+          if (!room.devices[freshAtt.deviceId]) return;
+          room.devices[freshAtt.deviceId] = null;
+          await this._saveRoom(room);
+          this._broadcastControllerRemoval(freshAtt.deviceId, "left_room", ws);
+          await this._maybeHandleRoomEmpty(room, Date.now(), freshAtt.deviceId, ws);
+        }
         break;
       }
 
@@ -1625,13 +3277,20 @@ export class GameRoomDO extends DurableObject {
           return;
         }
 
-        const games = await loadGamesManifest(this.env);
-        const rawCode = att.rawCode;
+        const games = await loadRoomGamesManifest(this.env);
+        const freshAtt = ws.deserializeAttachment();
+        if (!freshAtt || freshAtt.disconnected || freshAtt.superseded) return;
+
+        const rawCode = freshAtt.rawCode;
         const code = formatRoomCode(rawCode);
 
         // Room-first flow: every newly created room always starts in the Waiting Room
         // (currentGame = null). Players must join the room before selecting a game.
         const uid = msg.uid || generateHexId("screen");
+        const screenSessionId =
+          typeof msg.screenSessionId === "string" && msg.screenSessionId.trim()
+            ? msg.screenSessionId.trim().slice(0, 128)
+            : generateHexId("sess");
         const screenDevice = {
           uid,
           location: null,
@@ -1642,40 +3301,43 @@ export class GameRoomDO extends DurableObject {
           environment: { id: "cloudflare-edge", partner: "self-hosted" },
         };
 
-        // Close any stale previous screen socket in this DO
-        for (const sock of this.ctx.getWebSockets()) {
-          if (sock === ws) continue;
-          const other = sock.deserializeAttachment();
-          if (other && other.role === "screen" && other.deviceId === 0) {
-            sock.serializeAttachment({ ...other, disconnected: true });
-            try {
-              sock.close(1000, "Replaced by new screen");
-            } catch {}
-          }
-        }
+        // Supersede any stale previous screen socket in this DO
+        this._supersedeSocketsForDevice(0, ws, "screen");
 
         const screenLang = normalizeLanguage(msg.language);
+        const createdAt = Date.now();
         const room = {
           rawCode,
           code,
-          createdAt: Date.now(),
+          screenSessionId,
+          screenOfflineSince: null,
+          createdAt,
+          lastActivityAt: createdAt,
           currentGame: null,
           lastGame: null,
           currentHash: "",
           paused: false,
           nextDeviceId: 1,
           devices: [screenDevice],
-          screenIp: att.clientIp,
+          screenIp: freshAtt.clientIp,
+          isLocal: Boolean(freshAtt.isLocal),
           party: createDefaultPartyState(screenLang, msg.venue || ""),
         };
 
-        ws.serializeAttachment({ ...att, deviceId: 0 });
+        const latestAtt = ws.deserializeAttachment();
+        if (!latestAtt || latestAtt.disconnected || latestAtt.superseded) return;
+        ws.serializeAttachment({
+          ...latestAtt,
+          deviceId: 0,
+          lastHeartbeatAt: Math.max(Number(latestAtt.lastHeartbeatAt) || 0, Date.now()),
+        });
         await this._saveRoom(room);
+        await this._ensureAlarmScheduled();
 
         // Keep IP -> Room lookup fresh
         try {
           await this._platformStore().registerRoom(
-            att.clientIp,
+            latestAtt.clientIp,
             code,
             rawCode,
             null
@@ -1688,6 +3350,7 @@ export class GameRoomDO extends DurableObject {
           type: "room_created",
           code,
           rawCode,
+          screenSessionId,
           device_id: 0,
           gameId: null,
           hash: "",
@@ -1699,76 +3362,137 @@ export class GameRoomDO extends DurableObject {
         break;
       }
 
-      case "join_room": {
+      case "resume_screen": {
+        if (att.role !== "screen") {
+          this._sendJson(ws, {
+            type: "error",
+            code: "FORBIDDEN_ROLE",
+            message: "Only screen sockets can resume a room.",
+          });
+          return;
+        }
+
         const room = await this._loadRoom();
-        if (!room || !this._hasActiveScreen()) {
+        const resumeNow = Date.now();
+        const reqRawCode = msg.rawCode
+          ? String(msg.rawCode).replace(/\D+/g, "")
+          : att.rawCode;
+
+        if (!room || (reqRawCode && room.rawCode !== reqRawCode)) {
           this._sendJson(ws, {
-            type: "error",
+            type: "resume_failed",
             code: "ROOM_NOT_FOUND",
-            message: `Room "${msg.code || att.rawCode}" was not found. Make sure a Screen is open.`,
+            message: "Room no longer exists.",
           });
           return;
         }
 
-        const maxControllers = Math.max(
-          1,
-          parseInt(this.env.MAX_CONTROLLERS || "16", 10) || 16
-        );
-        if (this._getActiveControllerCount() >= maxControllers) {
+        const hasActiveScreen = this._hasActiveScreen(ws);
+        const inScreenGrace = this._isScreenInGrace(room, resumeNow);
+        const graceExpired =
+          !hasActiveScreen &&
+          typeof room.screenOfflineSince === "number" &&
+          room.screenOfflineSince > 0 &&
+          resumeNow - room.screenOfflineSince >= SCREEN_GRACE_MS;
+
+        if (graceExpired) {
+          await this._finalizeScreenDisconnect(room, ws, "screen_grace_expired");
           this._sendJson(ws, {
-            type: "error",
-            code: "ROOM_FULL",
-            message: `Room is full (max ${maxControllers} controllers).`,
+            type: "resume_failed",
+            code: "ROOM_NOT_FOUND",
+            message: "Room grace period expired.",
           });
           return;
         }
 
-        let deviceId = null;
-        if (
-          typeof msg.preferredDeviceId === "number" &&
-          msg.preferredDeviceId >= 1 &&
-          !this._hasActiveDevice(msg.preferredDeviceId)
-        ) {
-          deviceId = msg.preferredDeviceId;
-          if (deviceId >= room.nextDeviceId) room.nextDeviceId = deviceId + 1;
+        const incomingSessionId =
+          typeof msg.screenSessionId === "string"
+            ? msg.screenSessionId.trim().slice(0, 128)
+            : "";
+        const incomingUid = typeof msg.uid === "string" ? msg.uid.trim() : "";
+        const sessionMatches = Boolean(
+          incomingSessionId &&
+          room.screenSessionId &&
+          incomingSessionId === room.screenSessionId
+        );
+        const uidMatches = Boolean(
+          incomingUid &&
+          room.devices[0] &&
+          room.devices[0].uid === incomingUid
+        );
+
+        if (!sessionMatches && !inScreenGrace && !uidMatches) {
+          this._sendJson(ws, {
+            type: "resume_failed",
+            code: "ROOM_NOT_FOUND",
+            message: "Screen session does not match active room.",
+          });
+          return;
+        }
+
+        const games = await loadRoomGamesManifest(this.env);
+        const freshAtt = ws.deserializeAttachment();
+        if (!freshAtt || freshAtt.disconnected || freshAtt.superseded) return;
+
+        // Supersede any existing screen socket without triggering disconnect/grace
+        this._supersedeSocketsForDevice(0, ws, "screen");
+
+        room.screenOfflineSince = null;
+        if (freshAtt.clientIp) room.screenIp = freshAtt.clientIp;
+        if (incomingSessionId) {
+          room.screenSessionId = incomingSessionId;
+        } else if (!room.screenSessionId) {
+          room.screenSessionId = generateHexId("sess");
+        }
+
+        if (!room.devices[0]) {
+          room.devices[0] = {
+            uid: incomingUid || generateHexId("screen"),
+            location: null,
+            url: null,
+            client: { app: "cf-worker-web", version: 1 },
+            language: normalizeLanguage(msg.language),
+            auth: true,
+            environment: { id: "cloudflare-edge", partner: "self-hosted" },
+          };
         } else {
-          deviceId = room.nextDeviceId++;
+          if (incomingUid) room.devices[0].uid = incomingUid;
+          if (msg.language) room.devices[0].language = normalizeLanguage(msg.language);
         }
 
-        const uid = msg.uid || generateHexId("ctrl");
-        const nickname =
-          String(msg.nickname || "")
-            .trim()
-            .slice(0, 24) || `Player ${deviceId}`;
-        const initAvatar = sanitizePlayerAvatar(msg.avatar);
-        const ctrlDevice = {
-          uid,
-          nickname,
-          avatar: initAvatar || null,
-          auth: true,
-          picture: 1,
-          premium: false,
-          client: { app: "cf-worker-web", version: 1 },
-          language: normalizeLanguage(msg.language),
-          location: null,
-        };
-
-        while (room.devices.length <= deviceId) {
-          room.devices.push(null);
-        }
-        room.devices[deviceId] = ctrlDevice;
-
-        ws.serializeAttachment({ ...att, deviceId });
+        ws.serializeAttachment({
+          ...freshAtt,
+          deviceId: 0,
+          lastHeartbeatAt: Math.max(Number(freshAtt.lastHeartbeatAt) || 0, Date.now()),
+        });
         await this._saveRoom(room);
+        await this._ensureAlarmScheduled();
 
-        const games = await loadGamesManifest(this.env);
+        try {
+          await this._platformStore().registerRoom(
+            room.screenIp,
+            room.code,
+            room.rawCode,
+            room.currentGame || null
+          );
+        } catch {
+          // non-fatal
+        }
+
+        const masterControllerId = this._computeMasterControllerId(room);
         this._sendJson(ws, {
-          type: "room_joined",
+          type: "room_resumed",
           code: room.code,
           rawCode: room.rawCode,
-          device_id: deviceId,
+          screenSessionId: room.screenSessionId,
+          device_id: 0,
+          deviceId: 0,
           gameId: room.currentGame,
+          currentGame: room.currentGame,
           hash: room.currentHash,
+          currentHash: room.currentHash,
+          paused: Boolean(room.paused),
+          masterControllerId,
           games,
           serverTime: Date.now(),
           devices: serializeDevicesArray(room),
@@ -1777,12 +3501,201 @@ export class GameRoomDO extends DurableObject {
 
         this._broadcast(
           {
-            type: "peer_joined",
-            device_id: deviceId,
-            device_data: cloneDeviceForWire(ctrlDevice),
+            type: "screen_reconnected",
+            code: room.code,
+            rawCode: room.rawCode,
           },
-          deviceId
+          0,
+          ws
         );
+        break;
+      }
+
+      case "join_room": {
+        const room = await this._loadRoom();
+        const joinNow = Date.now();
+        const screenAvailable = Boolean(
+          room && (this._hasActiveScreen() || this._isScreenInGrace(room, joinNow))
+        );
+        if (!screenAvailable) {
+          this._sendJson(ws, {
+            type: "error",
+            code: "ROOM_NOT_FOUND",
+            message: `Room "${msg.code || att.rawCode}" was not found. Make sure a Screen is open.`,
+          });
+          return;
+        }
+
+        const incomingUid = typeof msg.uid === "string" ? msg.uid.trim() : "";
+        let resumed = false;
+        let deviceId = null;
+
+        if (incomingUid && Array.isArray(room.devices)) {
+          for (let i = 1; i < room.devices.length; i++) {
+            const existing = room.devices[i];
+            if (existing && existing.uid === incomingUid) {
+              deviceId = i;
+              resumed = true;
+              break;
+            }
+          }
+        }
+
+        if (!resumed) {
+          const maxControllers = Math.max(
+            1,
+            parseInt(this.env.MAX_CONTROLLERS || "16", 10) || 16
+          );
+          if (this._getOccupiedControllerCount(room, joinNow) >= maxControllers) {
+            this._sendJson(ws, {
+              type: "error",
+              code: "ROOM_FULL",
+              message: `Room is full (max ${maxControllers} controllers).`,
+            });
+            return;
+          }
+
+          if (
+            typeof msg.preferredDeviceId === "number" &&
+            Number.isInteger(msg.preferredDeviceId) &&
+            msg.preferredDeviceId >= 1 &&
+            !this._isControllerOccupied(room, msg.preferredDeviceId, joinNow)
+          ) {
+            deviceId = msg.preferredDeviceId;
+            if (deviceId >= room.nextDeviceId) room.nextDeviceId = deviceId + 1;
+          } else {
+            while (this._isControllerOccupied(room, room.nextDeviceId, joinNow)) {
+              room.nextDeviceId++;
+            }
+            deviceId = room.nextDeviceId++;
+          }
+        }
+
+        const freshAtt = ws.deserializeAttachment();
+        if (!freshAtt || freshAtt.disconnected || freshAtt.superseded) return;
+
+        if (resumed) {
+          this._supersedeSocketsForDevice(deviceId, ws, "controller");
+        }
+
+        const uid = incomingUid || generateHexId("ctrl");
+        const prevDev = resumed ? room.devices[deviceId] : null;
+        const providedNick = String(msg.nickname || "").trim().slice(0, 24);
+        const nickname =
+          providedNick || (prevDev && prevDev.nickname) || `Player ${deviceId}`;
+        const hasAvatarProp = Object.prototype.hasOwnProperty.call(msg, "avatar");
+        const initAvatar = hasAvatarProp ? sanitizePlayerAvatar(msg.avatar) : undefined;
+        const avatar =
+          initAvatar !== undefined
+            ? initAvatar
+            : prevDev
+              ? prevDev.avatar || null
+              : null;
+
+        let ctrlDevice;
+        if (prevDev) {
+          ctrlDevice = {
+            ...prevDev,
+            uid,
+            nickname,
+            avatar,
+            language: msg.language
+              ? normalizeLanguage(msg.language)
+              : prevDev.language || "en",
+          };
+          if (msg.avatarId !== undefined) ctrlDevice.avatarId = msg.avatarId;
+          if (msg.avatarColor !== undefined) ctrlDevice.avatarColor = msg.avatarColor;
+          delete ctrlDevice.offlineSince;
+        } else {
+          ctrlDevice = {
+            uid,
+            nickname,
+            avatar,
+            auth: true,
+            picture: 1,
+            premium: false,
+            client: { app: "cf-worker-web", version: 1 },
+            language: normalizeLanguage(msg.language),
+            location: null,
+          };
+          if (msg.avatarId !== undefined) ctrlDevice.avatarId = msg.avatarId;
+          if (msg.avatarColor !== undefined) ctrlDevice.avatarColor = msg.avatarColor;
+        }
+
+        while (room.devices.length <= deviceId) {
+          room.devices.push(null);
+        }
+        room.devices[deviceId] = ctrlDevice;
+
+        ws.serializeAttachment({
+          ...freshAtt,
+          deviceId,
+          lastHeartbeatAt: Math.max(Number(freshAtt.lastHeartbeatAt) || 0, Date.now()),
+        });
+        await this._saveRoom(room);
+        await this._ensureAlarmScheduled();
+
+        const games = await loadRoomGamesManifest(this.env);
+        const postAtt = ws.deserializeAttachment();
+        if (!postAtt || postAtt.disconnected || postAtt.superseded) return;
+
+        const masterControllerId = this._computeMasterControllerId(room);
+        this._sendJson(ws, {
+          type: "room_joined",
+          code: room.code,
+          rawCode: room.rawCode,
+          device_id: deviceId,
+          deviceId,
+          resumed,
+          gameId: room.currentGame,
+          currentGame: room.currentGame,
+          hash: room.currentHash,
+          currentHash: room.currentHash,
+          paused: Boolean(room.paused),
+          masterControllerId,
+          screenReconnecting: Boolean(
+            !this._hasActiveScreen() && this._isScreenInGrace(room)
+          ),
+          games,
+          serverTime: Date.now(),
+          devices: serializeDevicesArray(room),
+          party: serializePartyState(ensurePartyState(room)),
+        });
+
+        const wireDev = cloneDeviceForWire(ctrlDevice);
+        if (resumed) {
+          this._broadcast(
+            {
+              type: "peer_reconnected",
+              deviceId,
+              device_id: deviceId,
+              uid: ctrlDevice.uid,
+              device: wireDev,
+              device_data: wireDev,
+            },
+            deviceId,
+            ws
+          );
+          this._broadcast(
+            {
+              type: "game_update",
+              device_id: deviceId,
+              device_data: wireDev,
+            },
+            deviceId,
+            ws
+          );
+        } else {
+          this._broadcast(
+            {
+              type: "peer_joined",
+              device_id: deviceId,
+              device_data: wireDev,
+            },
+            deviceId,
+            ws
+          );
+        }
         break;
       }
 
@@ -1790,18 +3703,27 @@ export class GameRoomDO extends DurableObject {
       case "load_game": {
         const room = await this._loadRoom();
         if (!room || att.deviceId === null) return;
-        const games = await loadGamesManifest(this.env);
-        const selectedGame = msg.gameId
-          ? games.find((g) => g.id === msg.gameId) || null
+        const games = await loadRoomGamesManifest(this.env);
+        const requestedGameId = typeof msg.gameId === "string" ? msg.gameId.trim() : "";
+        const selectedGame = requestedGameId
+          ? games.find((g) => g.id === requestedGameId) || null
           : null;
+        if (requestedGameId && !selectedGame) {
+          this._sendJson(ws, {
+            type: "error",
+            code: "GAME_NOT_PLAYABLE_IN_ROOM",
+            message: "This game cannot be played in a room.",
+          });
+          return;
+        }
         const nextGame = selectedGame ? selectedGame.id : null;
         const nextHash = typeof msg.hash === "string" ? msg.hash : "";
 
         // Enforce room-first flow: games can only be launched once at least 1 player
         // has joined the room, and only by the Screen or Master Controller.
         if (nextGame !== null) {
-          const activeControllers = this._getActiveControllerCount();
-          if (activeControllers < 1) {
+          const occupiedControllers = this._getOccupiedControllerCount(room);
+          if (occupiedControllers < 1) {
             this._sendJson(ws, {
               type: "error",
               code: "NO_PLAYERS_IN_ROOM",
@@ -1821,12 +3743,12 @@ export class GameRoomDO extends DurableObject {
             return;
           }
           const minPlayers = Math.max(1, Number(selectedGame.minPlayers) || 1);
-          if (activeControllers < minPlayers) {
+          if (occupiedControllers < minPlayers) {
             this._sendJson(ws, {
               type: "error",
               code: "NOT_ENOUGH_PLAYERS",
               required: minPlayers,
-              current: activeControllers,
+              current: occupiedControllers,
               message: `This game requires at least ${minPlayers} players in the room.`,
             });
             return;
@@ -1855,7 +3777,7 @@ export class GameRoomDO extends DurableObject {
           if (i === 0) {
             delete room.devices[i].players;
             room.devices[i].url = nextGame
-              ? `/games/${encodeURIComponent(nextGame)}/`
+              ? (selectedGame?.screenUrl || `/games/${encodeURIComponent(nextGame)}/`)
               : null;
           }
         }
@@ -1959,7 +3881,8 @@ export class GameRoomDO extends DurableObject {
           ? await loadGameTranslations(
               this.env,
               room.currentGame,
-              dev.language
+              dev.language,
+              { allowLocal: Boolean(room.isLocal || att.isLocal) }
             )
           : undefined;
 
@@ -2059,11 +3982,12 @@ export class GameRoomDO extends DurableObject {
             );
           }
         } else if (key === "home") {
-          const games = await loadGamesManifest(this.env);
+          const games = await loadRoomGamesManifest(this.env);
           const { gameId, hash } = parseNavigateTarget(value, games);
+          const targetGame = gameId !== null ? games.find((g) => g.id === gameId) : null;
           if (gameId !== null) {
-            const activeControllers = this._getActiveControllerCount();
-            if (activeControllers < 1) {
+            const occupiedControllers = this._getOccupiedControllerCount(room);
+            if (occupiedControllers < 1) {
               this._sendJson(ws, {
                 type: "error",
                 code: "NO_PLAYERS_IN_ROOM",
@@ -2072,14 +3996,13 @@ export class GameRoomDO extends DurableObject {
               });
               return;
             }
-            const targetGame = games.find((g) => g.id === gameId);
             const minPlayers = Math.max(1, Number(targetGame?.minPlayers) || 1);
-            if (activeControllers < minPlayers) {
+            if (occupiedControllers < minPlayers) {
               this._sendJson(ws, {
                 type: "error",
                 code: "NOT_ENOUGH_PLAYERS",
                 required: minPlayers,
-                current: activeControllers,
+                current: occupiedControllers,
                 message: `This game requires at least ${minPlayers} players in the room.`,
               });
               return;
@@ -2100,7 +4023,7 @@ export class GameRoomDO extends DurableObject {
             if (i === 0) {
               delete room.devices[i].players;
               room.devices[i].url = gameId
-                ? `/games/${encodeURIComponent(gameId)}/`
+                ? (targetGame?.screenUrl || `/games/${encodeURIComponent(gameId)}/`)
                 : null;
             }
           }
@@ -2230,7 +4153,9 @@ export class GameRoomDO extends DurableObject {
         await this._saveRoom(room);
 
         const translations = room.currentGame
-          ? await loadGameTranslations(this.env, room.currentGame, nextLang)
+          ? await loadGameTranslations(this.env, room.currentGame, nextLang, {
+              allowLocal: Boolean(room.isLocal || att.isLocal),
+            })
           : {};
 
         this._sendJson(ws, {
@@ -2432,7 +4357,7 @@ export class GameRoomDO extends DurableObject {
           this._sendJson(ws, { type: "party_notice", code: "CHAOS_DISABLED" });
           return;
         }
-        const games = await loadGamesManifest(this.env);
+        const games = await loadRoomGamesManifest(this.env);
         const roleInfo = this._getDeviceSlotRole(room, deviceId, games);
         if (!roleInfo.isSpectator) {
           this._sendJson(ws, { type: "party_notice", code: "SPECTATOR_ONLY" });
@@ -2523,9 +4448,9 @@ export class GameRoomDO extends DurableObject {
         if (!room || deviceId === null || deviceId === undefined) return;
         const masterId = this._computeMasterControllerId(room);
         if (deviceId !== 0 && deviceId !== masterId) return;
-        const ctrlCount = this._getActiveControllerCount();
+        const ctrlCount = this._getOccupiedControllerCount(room);
         if (ctrlCount < 1) return;
-        const games = await loadGamesManifest(this.env);
+        const games = await loadRoomGamesManifest(this.env);
         const party = ensurePartyState(room);
         const lang = (room.devices[0] && room.devices[0].language) || "en";
         const presetId = String(msg.presetId || "quick_3");
@@ -2550,6 +4475,7 @@ export class GameRoomDO extends DurableObject {
         };
 
         const firstGame = rounds[0];
+        const firstGameMeta = games.find((g) => g.id === firstGame) || null;
         room.lastGame = firstGame;
         room.currentGame = firstGame;
         room.currentHash = "";
@@ -2565,7 +4491,7 @@ export class GameRoomDO extends DurableObject {
           delete room.devices[i].custom;
           if (i === 0) {
             delete room.devices[i].players;
-            room.devices[i].url = `/games/${encodeURIComponent(firstGame)}/`;
+            room.devices[i].url = firstGameMeta?.screenUrl || `/games/${encodeURIComponent(firstGame)}/`;
           }
         }
         await this._saveRoom(room);
@@ -2658,6 +4584,8 @@ export class GameRoomDO extends DurableObject {
             party.seatOffset = ((Number(party.seatOffset) || 0) + 1) % ctrls.length;
           }
           const nextGame = g.rounds[g.roundIndex];
+          const roomGames = await loadRoomGamesManifest(this.env);
+          const nextGameMeta = roomGames.find((x) => x.id === nextGame) || null;
           room.lastGame = nextGame;
           room.currentGame = nextGame;
           room.currentHash = "";
@@ -2673,7 +4601,7 @@ export class GameRoomDO extends DurableObject {
             delete room.devices[i].custom;
             if (i === 0) {
               delete room.devices[i].players;
-              room.devices[i].url = `/games/${encodeURIComponent(nextGame)}/`;
+              room.devices[i].url = nextGameMeta?.screenUrl || `/games/${encodeURIComponent(nextGame)}/`;
             }
           }
           await this._saveRoom(room);
@@ -2809,9 +4737,9 @@ export class GameRoomDO extends DurableObject {
         const masterId = this._computeMasterControllerId(room);
         if (deviceId !== 0 && deviceId !== masterId) return;
         if (room.currentGame) return;
-        const ctrlCount = this._getActiveControllerCount();
+        const ctrlCount = this._getOccupiedControllerCount(room);
         if (ctrlCount < 1) return;
-        const games = (await loadGamesManifest(this.env)).filter((g) => (Number(g.minPlayers) || 1) <= ctrlCount);
+        const games = (await loadRoomGamesManifest(this.env)).filter((g) => (Number(g.minPlayers) || 1) <= ctrlCount);
         if (!games.length) return;
 
         const pool = games.map((g) => g.id);
@@ -2881,6 +4809,8 @@ export class GameRoomDO extends DurableObject {
         this._broadcast({ type: "game_vote_state", gameVote: party.gameVote });
 
         if (winnerGame) {
+          const roomGames = await loadRoomGamesManifest(this.env);
+          const winnerMeta = roomGames.find((x) => x.id === winnerGame) || null;
           room.lastGame = winnerGame;
           room.currentGame = winnerGame;
           room.currentHash = "";
@@ -2896,7 +4826,7 @@ export class GameRoomDO extends DurableObject {
             delete room.devices[i].custom;
             if (i === 0) {
               delete room.devices[i].players;
-              room.devices[i].url = `/games/${encodeURIComponent(winnerGame)}/`;
+              room.devices[i].url = winnerMeta?.screenUrl || `/games/${encodeURIComponent(winnerGame)}/`;
             }
           }
           await this._saveRoom(room);
@@ -2921,28 +4851,223 @@ export class GameRoomDO extends DurableObject {
     await this._handleDisconnect(ws, 1006, "WebSocket error");
   }
 
+  _broadcastControllerRemoval(deviceId, reason = "disconnected", excludeWs = null) {
+    this._broadcast(
+      {
+        type: "connection_lost",
+        device_id: deviceId,
+        role: "controller",
+        reason: String(reason || "disconnected"),
+      },
+      deviceId,
+      excludeWs
+    );
+    this._broadcast(
+      { type: "game_update", device_id: deviceId, device_data: null },
+      deviceId,
+      excludeWs
+    );
+    this._broadcast(
+      { type: "peer_left", device_id: deviceId },
+      deviceId,
+      excludeWs
+    );
+  }
+
+  async _maybeHandleRoomEmpty(
+    room,
+    now = Date.now(),
+    excludeDeviceId = null,
+    excludeWs = null
+  ) {
+    if (!room || room.currentGame === null) return false;
+    const remaining = this._getOccupiedControllerCount(room, now, excludeWs);
+    if (remaining > 0) return false;
+
+    // If the last player left an active game (explicitly or after grace expired),
+    // return the Screen to the Room Waiting screen so no game runs unattended.
+    room.lastGame = room.currentGame;
+    room.currentGame = null;
+    room.currentHash = "";
+    room.paused = false;
+    if (room.devices[0]) {
+      room.devices[0].location = null;
+      room.devices[0].url = null;
+      delete room.devices[0].custom;
+      delete room.devices[0].players;
+    }
+    const partyEmpty = ensurePartyState(room);
+    partyEmpty.gauntlet.active = false;
+    partyEmpty.gauntlet.phase = "idle";
+    partyEmpty.gauntlet.wheelOpen = false;
+    partyEmpty.gameVote = createDefaultGameVoteState();
+    await this._saveRoom(room);
+    try {
+      await this._platformStore().updateRoomGame(
+        room.screenIp,
+        room.rawCode,
+        null
+      );
+    } catch {}
+    this._broadcast(
+      {
+        type: "load_game",
+        gameId: null,
+        hash: "",
+        reason: "room_empty",
+        party: serializePartyState(partyEmpty),
+      },
+      excludeDeviceId,
+      excludeWs
+    );
+    return true;
+  }
+
+  async _finalizeScreenDisconnect(room, excludeWs = null, reason = "screen_disconnected") {
+    this._broadcast(
+      {
+        type: "connection_lost",
+        device_id: 0,
+        role: "screen",
+        reason: String(reason || "screen_disconnected"),
+      },
+      0,
+      excludeWs
+    );
+    this._broadcast(
+      { type: "screen_disconnected", reason: String(reason || "screen_disconnected") },
+      0,
+      excludeWs
+    );
+    try {
+      await this._platformStore().deleteRoom(room.screenIp, room.rawCode);
+    } catch {}
+    await this._saveRoom(null);
+  }
+
   async alarm() {
     const now = Date.now();
+
+    // 1. Timeout stale sockets after HEARTBEAT_TIMEOUT_MS (60s)
     const sockets = [...this.ctx.getWebSockets()];
     for (const ws of sockets) {
       const att = ws.deserializeAttachment();
-      if (!att || att.disconnected) continue;
-      if (now - Number(att.lastHeartbeatAt || 0) > 5000) {
+      if (!att || att.disconnected || att.superseded) continue;
+
+      let lastActivity = Number(att.lastHeartbeatAt || 0);
+      if (typeof this.ctx.getWebSocketAutoResponseTimestamp === "function") {
+        try {
+          const autoTs = this.ctx.getWebSocketAutoResponseTimestamp(ws);
+          if (autoTs instanceof Date) {
+            const t = autoTs.getTime();
+            if (Number.isFinite(t) && t > lastActivity) lastActivity = t;
+          } else if (typeof autoTs === "number" && autoTs > lastActivity) {
+            lastActivity = autoTs;
+          }
+        } catch {}
+      }
+
+      if (now - lastActivity > HEARTBEAT_TIMEOUT_MS) {
         await this._handleDisconnect(ws, 4000, "Heartbeat timeout");
       }
     }
 
-    if (this.ctx.getWebSockets().some((ws) => {
-      const att = ws.deserializeAttachment();
-      return att && !att.disconnected;
-    })) {
-      await this.ctx.storage.setAlarm(Date.now() + 1000);
+    // 2. Finalize expired grace windows & prevent zombie rooms/seats
+    let room = await this._loadRoom();
+    let hasPendingGrace = false;
+
+    if (room) {
+      if (this._hasActiveScreen()) {
+        if (room.screenOfflineSince) {
+          room.screenOfflineSince = null;
+          await this._saveRoom(room);
+        }
+      } else if (
+        typeof room.screenOfflineSince === "number" &&
+        room.screenOfflineSince > 0
+      ) {
+        if (now - room.screenOfflineSince >= SCREEN_GRACE_MS) {
+          await this._finalizeScreenDisconnect(room, null, "screen_grace_expired");
+          room = null;
+        } else {
+          hasPendingGrace = true;
+        }
+      } else {
+        // Orphaned room without active screen socket and without screenOfflineSince
+        const lastRef = Number(room.lastActivityAt || room.createdAt || 0);
+        if (lastRef > 0 && now - lastRef >= SCREEN_GRACE_MS) {
+          await this._finalizeScreenDisconnect(room, null, "screen_orphaned");
+          room = null;
+        } else {
+          room.screenOfflineSince = now;
+          await this._saveRoom(room);
+          hasPendingGrace = true;
+        }
+      }
+    }
+
+    if (room && Array.isArray(room.devices)) {
+      const expiredControllerIds = [];
+      let roomDirty = false;
+
+      for (let i = 1; i < room.devices.length; i++) {
+        const dev = room.devices[i];
+        if (!dev) continue;
+        if (this._hasActiveDevice(i)) {
+          if (dev.offlineSince) {
+            delete dev.offlineSince;
+            roomDirty = true;
+          }
+          continue;
+        }
+        if (typeof dev.offlineSince === "number" && dev.offlineSince > 0) {
+          if (now - dev.offlineSince >= CONTROLLER_GRACE_MS) {
+            expiredControllerIds.push(i);
+          } else {
+            hasPendingGrace = true;
+          }
+        } else {
+          // Orphaned controller slot with no socket -> start grace so it cannot leak
+          dev.offlineSince = now;
+          roomDirty = true;
+          hasPendingGrace = true;
+        }
+      }
+
+      if (roomDirty && expiredControllerIds.length === 0) {
+        await this._saveRoom(room);
+      }
+
+      if (expiredControllerIds.length > 0) {
+        for (const id of expiredControllerIds) {
+          room.devices[id] = null;
+        }
+        await this._saveRoom(room);
+        for (const id of expiredControllerIds) {
+          this._broadcastControllerRemoval(id, "grace_expired", null);
+        }
+        await this._maybeHandleRoomEmpty(room, now, null, null);
+      }
+
+      // Hard-cap totally idle rooms with no active sockets and no grace pending
+      if (!this._hasAnyActiveSockets() && !hasPendingGrace) {
+        const lastActivity = Number(room.lastActivityAt || room.createdAt || 0);
+        if (!lastActivity || now - lastActivity >= ROOM_TTL_MS) {
+          await this._finalizeScreenDisconnect(room, null, "room_expired");
+          room = null;
+        }
+      }
+    }
+
+    // 3. Keep alarm scheduled while any active socket or pending grace timer exists
+    if (this._hasAnyActiveSockets() || hasPendingGrace) {
+      await this.ctx.storage.setAlarm(Date.now() + ALARM_INTERVAL_MS);
     }
   }
 
   async _handleDisconnect(ws, code, reason) {
     const att = ws.deserializeAttachment();
-    if (!att || att.disconnected) return;
+    if (!att || att.disconnected || att.superseded) return;
 
     ws.serializeAttachment({ ...att, disconnected: true });
     this.rateWindows.delete(att.socketId);
@@ -2956,76 +5081,46 @@ export class GameRoomDO extends DurableObject {
     if (att.deviceId === null || att.deviceId === undefined) return;
     if (this._hasActiveDevice(att.deviceId, ws)) return;
 
-    this._broadcast(
-      {
-        type: "connection_lost",
-        device_id: att.deviceId,
-        role: att.role,
-        reason: String(reason || "disconnected"),
-      },
-      att.deviceId,
-      ws
-    );
-
     const room = await this._loadRoom();
     if (!room) return;
 
-    if (att.role === "screen" && att.deviceId === 0) {
-      this._broadcast({ type: "screen_disconnected" }, 0, ws);
-      try {
-        await this._platformStore().deleteRoom(room.screenIp, room.rawCode);
-      } catch {}
-      await this._saveRoom(null);
-    } else if (att.deviceId >= 1) {
-      room.devices[att.deviceId] = null;
-      const remainingControllers = this._getActiveControllerCount();
-      const becameEmpty = remainingControllers === 0 && room.currentGame !== null;
+    // Re-check after await in case a replacement socket resumed this device
+    if (this._hasActiveDevice(att.deviceId, ws)) return;
 
+    const now = Date.now();
+
+    if (att.role === "screen" && att.deviceId === 0) {
+      if (this._hasActiveScreen(ws)) return;
+      room.screenOfflineSince = now;
       await this._saveRoom(room);
       this._broadcast(
-        { type: "game_update", device_id: att.deviceId, device_data: null },
-        att.deviceId,
+        {
+          type: "screen_reconnecting",
+          graceMs: SCREEN_GRACE_MS,
+          offlineSince: now,
+        },
+        0,
         ws
       );
+      await this._ensureAlarmScheduled(now);
+    } else if (att.deviceId >= 1) {
+      const dev = room.devices[att.deviceId];
+      if (!dev) return;
+      dev.offlineSince = now;
+      await this._saveRoom(room);
       this._broadcast(
-        { type: "peer_left", device_id: att.deviceId },
+        {
+          type: "peer_reconnecting",
+          deviceId: att.deviceId,
+          device_id: att.deviceId,
+          uid: dev.uid || null,
+          graceMs: CONTROLLER_GRACE_MS,
+          offlineSince: now,
+        },
         att.deviceId,
         ws
       );
-
-      // If the last player left an active game, return the Screen to the Room Waiting screen
-      // so no game runs unattended outside an occupied room.
-      if (becameEmpty) {
-        room.lastGame = room.currentGame;
-        room.currentGame = null;
-        room.currentHash = "";
-        room.paused = false;
-        if (room.devices[0]) {
-          room.devices[0].location = null;
-          room.devices[0].url = null;
-          delete room.devices[0].custom;
-          delete room.devices[0].players;
-        }
-        await this._saveRoom(room);
-        try {
-          await this._platformStore().updateRoomGame(
-            room.screenIp,
-            room.rawCode,
-            null
-          );
-        } catch {}
-        const partyEmpty = ensurePartyState(room);
-        partyEmpty.gauntlet.active = false;
-        partyEmpty.gauntlet.phase = "idle";
-        partyEmpty.gauntlet.wheelOpen = false;
-        partyEmpty.gameVote = createDefaultGameVoteState();
-        await this._saveRoom(room);
-        this._broadcast(
-          { type: "load_game", gameId: null, hash: "", reason: "room_empty", party: serializePartyState(partyEmpty) },
-          att.deviceId,
-          ws
-        );
-      }
+      await this._ensureAlarmScheduled(now);
     }
   }
 }
@@ -3039,6 +5134,104 @@ export default {
     const url = new URL(request.url);
     const { pathname } = url;
     const method = request.method.toUpperCase();
+    const workerRole = getWorkerRole(env);
+
+    // Role isolation: public "web" Worker blocks all admin routes & pages
+    if (workerRole === "web") {
+      if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+        return jsonResponse({ error: "Not Found" }, url, 404);
+      }
+      if (pathname === "/admin" || pathname === "/admin/" || pathname === "/admin.html") {
+        return withSecurityHeaders(new Response("Not Found", { status: 404 }), url);
+      }
+    }
+
+    // Role isolation: dedicated "admin" Worker serves Admin UI, Admin API, and static assets only
+    if (workerRole === "admin") {
+      if (pathname.startsWith("/api/admin/")) {
+        return handleAdminApi(request, env, url);
+      }
+
+      if (pathname === "/api/admin") {
+        return jsonResponse({ error: "Not Found" }, url, 404);
+      }
+
+      if (pathname === "/favicon.ico") {
+        return withSecurityHeaders(
+          new Response(FAVICON_SVG, {
+            status: 200,
+            headers: {
+              "Content-Type": "image/svg+xml",
+              "Cache-Control": "public, max-age=86400",
+            },
+          }),
+          url
+        );
+      }
+
+      if (
+        pathname === "/" ||
+        pathname === "/index.html" ||
+        pathname === "/admin" ||
+        pathname === "/admin/" ||
+        pathname === "/admin.html"
+      ) {
+        const res = await fetchStaticAsset(env, "/admin.html");
+        return withSecurityHeaders(res, url, {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-cache",
+        });
+      }
+
+      const isPlayerPage =
+        pathname === "/screen" ||
+        pathname === "/screen/" ||
+        pathname === "/controller" ||
+        pathname === "/controller/" ||
+        pathname === "/universal-controller" ||
+        pathname === "/universal-controller/" ||
+        pathname === "/universal-controller.html" ||
+        pathname === "/simulator" ||
+        pathname === "/simulator/" ||
+        pathname === "/play" ||
+        pathname.startsWith("/play/");
+
+      if (isPlayerPage) {
+        if (method === "GET" || method === "HEAD") {
+          const gameOrigin = parseConfiguredGameOrigin(env);
+          if (gameOrigin) {
+            return withSecurityHeaders(
+              Response.redirect(`${gameOrigin}${pathname}${url.search}`, 302),
+              url
+            );
+          }
+        }
+        return withSecurityHeaders(new Response("Not Found", { status: 404 }), url);
+      }
+
+      if (
+        pathname === "/ws" ||
+        pathname === "/api/rooms" ||
+        pathname === "/api/latest-room" ||
+        pathname === "/api/info" ||
+        pathname === "/api/venue-leaderboard" ||
+        pathname === "/api/games" ||
+        pathname.startsWith("/api/games/") ||
+        pathname === "/host-screen.html" ||
+        pathname === "/host-controller.html" ||
+        pathname === "/simulator.html" ||
+        pathname === "/games/translations" ||
+        pathname === "/games/translations/"
+      ) {
+        if (pathname.startsWith("/api/")) {
+          return jsonResponse({ error: "Not Found" }, url, 404);
+        }
+        return withSecurityHeaders(new Response("Not Found", { status: 404 }), url);
+      }
+
+      const assetRes = await env.ASSETS.fetch(request);
+      return withSecurityHeaders(assetRes, url);
+    }
 
     if (pathname.startsWith("/api/admin/")) {
       return handleAdminApi(request, env, url);
@@ -3106,16 +5299,76 @@ export default {
       });
     }
 
-    // Single-player games launch directly without creating a room.
-    const soloMatch = pathname.match(/^\/play\/([a-z0-9-]+)\/?$/i);
+    const gameByIdMatch = pathname.match(/^\/api\/games\/([^/]+)$/);
+    if (gameByIdMatch && (method === "GET" || method === "HEAD")) {
+      let gameId;
+      try {
+        gameId = decodeURIComponent(gameByIdMatch[1]);
+      } catch {
+        return jsonResponse({ error: "Invalid game id" }, url, 400);
+      }
+      const games = await loadGamesManifest(env);
+      const game = games.find((item) => item.id === gameId && item.enabled !== false);
+      if (!game) {
+        return jsonResponse({ error: "Game not found" }, url, 404);
+      }
+      if (method === "HEAD") {
+        return withSecurityHeaders(
+          new Response(null, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json; charset=utf-8",
+              "Cache-Control": "no-store",
+            },
+          }),
+          url
+        );
+      }
+      return jsonResponse({ ok: true, game }, url, 200, {
+        "Cache-Control": "no-store",
+      });
+    }
+
+    // Direct-play games launch directly without creating a room (mobile-only).
+    const soloMatch = pathname.match(/^\/play\/([^/]+)\/?$/i);
     if (soloMatch && (method === "GET" || method === "HEAD")) {
-      const gameId = decodeURIComponent(soloMatch[1]);
+      let gameId;
+      try {
+        gameId = decodeURIComponent(soloMatch[1]);
+      } catch {
+        return withSecurityHeaders(new Response("Invalid game id", { status: 400 }), url);
+      }
       const games = await loadGamesManifest(env);
       const game = games.find((item) => item.id === gameId && item.enabled !== false);
       if (!game) return withSecurityHeaders(new Response("Game Not Found", { status: 404 }), url);
-      const entry = game.playerUrl;
-      if (!entry) return withSecurityHeaders(new Response("This game requires a room", { status: 409 }), url);
-      return withSecurityHeaders(Response.redirect(new URL(entry, url.origin).toString(), 302), url);
+      const caps = resolvePlayCapabilities(game);
+      const directUrl = game.playerUrl || (caps.allowDirectPlay ? game.screenUrl : null);
+      if (!caps.allowDirectPlay || !directUrl) {
+        return withSecurityHeaders(new Response("This game does not support Direct Play", { status: 409 }), url);
+      }
+      if (!isMobileRequest(request)) {
+        return buildMobileOnlyGateResponse(game, url, method);
+      }
+      let resolvedEntry;
+      try {
+        resolvedEntry = new URL(directUrl, url.origin);
+      } catch {
+        return withSecurityHeaders(new Response("Invalid game URL", { status: 400 }), url);
+      }
+      if (resolvedEntry.protocol !== "https:" && resolvedEntry.protocol !== "http:") {
+        return withSecurityHeaders(new Response("Invalid game URL", { status: 400 }), url);
+      }
+      const canRedirectNewTab =
+        game.launchMode === "new_tab" &&
+        !/^\/games\/[^/]+\/screen\.html$/i.test(resolvedEntry.pathname);
+      if (canRedirectNewTab) {
+        return withSecurityHeaders(Response.redirect(resolvedEntry.toString(), 302), url);
+      }
+      const directTarget = new URL("/", url.origin);
+      directTarget.searchParams.set("direct", game.id);
+      const langParam = url.searchParams.get("lang");
+      if (langParam) directTarget.searchParams.set("lang", langParam);
+      return withSecurityHeaders(Response.redirect(directTarget.toString(), 302), url);
     }
 
     // Phase 3 Venue Kiosk Daily Top-10 Leaderboard (SQLite PlatformStoreDO)
@@ -3195,6 +5448,7 @@ export default {
       const roomStub = env.GAME_ROOM.get(env.GAME_ROOM.idFromName(rawCode));
       const headers = new Headers(request.headers);
       headers.set("X-Client-IP", getClientIp(request));
+      headers.set("X-Worker-Local", isLocalWorkerRequest(url) ? "1" : "0");
 
       const doReq = new Request(
         `https://do.local/ws?room=${encodeURIComponent(rawCode)}&role=${encodeURIComponent(role)}`,
@@ -3222,9 +5476,12 @@ export default {
 
     // 8. Host Shell Routes
     if (pathname === "/" || pathname === "/index.html") {
-      if (pathname === "/" && env.AUTO_ROLE_REDIRECT === "true") {
-        const ua = request.headers.get("User-Agent") || "";
-        const target = isMobileUserAgent(ua) ? "/controller" : "/screen";
+      if (
+        pathname === "/" &&
+        env.AUTO_ROLE_REDIRECT === "true" &&
+        !url.searchParams.has("direct")
+      ) {
+        const target = isMobileRequest(request) ? "/controller" : "/screen";
         return withSecurityHeaders(
           Response.redirect(new URL(target + url.search, url.origin).toString(), 302),
           url
@@ -3253,6 +5510,33 @@ export default {
       });
     }
 
+    if (
+      pathname === "/universal-controller" ||
+      pathname === "/universal-controller/" ||
+      pathname === "/universal-controller.html"
+    ) {
+      const res = await fetchStaticAsset(env, "/universal-controller.html");
+      return withSecurityHeaders(res, url, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+      });
+    }
+
+    if (pathname === "/game-client.js" || pathname.startsWith("/bridges/")) {
+      if (method === "OPTIONS") {
+        return withSecurityHeaders(new Response(null, { status: 204 }), url, {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          "Cross-Origin-Resource-Policy": "cross-origin",
+        });
+      }
+      const assetRes = await env.ASSETS.fetch(request);
+      return withSecurityHeaders(assetRes, url, {
+        "Access-Control-Allow-Origin": "*",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+      });
+    }
+
     if (pathname === "/simulator" || pathname === "/simulator/") {
       if (env.ENABLE_SIMULATOR !== "true") {
         return withSecurityHeaders(
@@ -3277,7 +5561,9 @@ export default {
     ) {
       const gameId = url.searchParams.get("id") || "";
       const language = normalizeLanguage(url.searchParams.get("language"));
-      const translations = await loadGameTranslations(env, gameId, language);
+      const translations = await loadGameTranslations(env, gameId, language, {
+        allowLocal: isLocalWorkerRequest(url),
+      });
       return jsonResponse(translations, url, 200, {
         "Cache-Control": "public, max-age=60",
       });
@@ -3291,11 +5577,19 @@ export default {
         request.headers.get("Sec-Fetch-Dest") === "document"
       ) {
         if (/^\/games\/[^/]+\/player\.html$/i.test(pathname)) {
-          const gameId = decodeURIComponent(pathname.split("/")[2]);
+          let gameId;
+          try {
+            gameId = decodeURIComponent(pathname.split("/")[2]);
+          } catch {
+            return withSecurityHeaders(new Response("Bad Request", { status: 400 }), url);
+          }
           const games = await loadGamesManifest(env);
           const game = games.find((item) => item.id === gameId && item.enabled !== false);
-          if (game && game.source === "uploaded" && game.playerUrl) {
-            // Standalone uploaded players are intentionally opened as documents.
+          if (game && resolvePlayCapabilities(game).allowDirectPlay) {
+            if (!isMobileRequest(request)) {
+              return buildMobileOnlyGateResponse(game, url, method);
+            }
+            // Mobile direct-play standalone players (static or uploaded) are allowed as documents.
           } else {
             return withSecurityHeaders(new Response("Game Not Found", { status: 404 }), url);
           }
@@ -3325,7 +5619,7 @@ export default {
       const subPath = slashIdx >= 0 ? rel.slice(slashIdx + 1) : "";
 
       const uploadedGame = await getAdminStore(env).getAdminGame(gameId);
-      if (uploadedGame?.enabled && env.GAME_ASSETS) {
+      if (uploadedGame?.enabled && uploadedGame.source !== "external" && env.GAME_ASSETS) {
         let decodedPath;
         try { decodedPath = decodeURIComponent(subPath); } catch {
           return withSecurityHeaders(new Response("Bad Request", { status: 400 }), url);

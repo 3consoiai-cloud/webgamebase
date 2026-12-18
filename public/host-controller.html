@@ -1234,6 +1234,21 @@
       box-shadow: inset 0 0 0 1px rgba(53, 194, 85, 0.65);
     }
 
+    .ctrl-player-chip.reconnecting {
+      border-color: rgba(251, 191, 36, 0.55);
+      opacity: 0.78;
+    }
+
+    .ctrl-player-chip .peer-reconn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #fbbf24;
+      box-shadow: 0 0 6px rgba(251, 191, 36, 0.8);
+      flex-shrink: 0;
+      animation: connPulse 1.2s ease-in-out infinite;
+    }
+
     .mini-avatar {
       width: 21px;
       height: 21px;
@@ -2701,6 +2716,47 @@
       .ctrl-pause-btn { min-height: 44px; font-size: 14px; }
       .ctrl-pause-btn.subtle { min-height: 30px; }
     }
+
+    /* Non-blocking Reconnecting status pill (never steals touch input from gameplay) */
+    .conn-banner {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 54;
+      pointer-events: none;
+      display: none;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #fef3c7;
+      background: rgba(24, 20, 12, 0.9);
+      border: 1.5px solid rgba(251, 191, 36, 0.65);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      white-space: nowrap;
+      max-width: calc(100% - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .conn-banner.visible { display: inline-flex; }
+    .conn-banner-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fbbf24;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+      flex-shrink: 0;
+      animation: connPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes connPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.82); }
+    }
   </style>
 </head>
 <body>
@@ -2751,6 +2807,10 @@
   </div>
 
   <div class="ctrl-stage" id="ctrl-stage">
+    <div class="conn-banner" id="conn-banner" role="status" aria-live="polite">
+      <span class="conn-banner-dot" aria-hidden="true"></span>
+      <span id="conn-banner-text"></span>
+    </div>
     <div class="victim-fx-banner" id="victim-fx-banner"></div>
     <div id="gauntlet-phone-overlay"></div>
     <div class="ctrl-pause-overlay" id="ctrl-pause-overlay" role="dialog" aria-modal="true" aria-labelledby="ctrl-pause-title">
@@ -2763,7 +2823,7 @@
         </div>
       </div>
     </div>
-    <iframe id="controller-frame" allow="autoplay; fullscreen; microphone; accelerometer; gyroscope; magnetometer" allowfullscreen></iframe>
+    <iframe id="controller-frame" allow="autoplay; fullscreen; microphone; accelerometer; gyroscope; magnetometer; gamepad; screen-wake-lock" allowfullscreen></iframe>
 
     <!-- Join Room Overlay (GameHub 1:1 Connect Code Keypad) -->
     <div class="overlay visible" id="join-overlay">
@@ -3057,6 +3117,8 @@
     const orientBannerText = document.getElementById("orient-banner-text");
     const btnOrientLock = document.getElementById("btn-orient-lock");
     const btnOrientDismiss = document.getElementById("btn-orient-dismiss");
+    const connBanner = document.getElementById("conn-banner");
+    const connBannerText = document.getElementById("conn-banner-text");
     const ctrlFrame = document.getElementById("controller-frame");
     const joinOverlay = document.getElementById("join-overlay");
     const joinForm = document.getElementById("join-form");
@@ -3112,9 +3174,30 @@
       "#dc2626",
     ];
 
+    const HEARTBEAT_INTERVAL_MS = 12000;
+    const HEARTBEAT_TIMEOUT_MS = 30000;
+    const RECONNECT_BASE_MS = 600;
+    const RECONNECT_MAX_MS = 5000;
+    const RECONNECT_WINDOW_MS = 90000;
+
     let ws = null;
     let heartbeatTimer = null;
     let lastPongAt = 0;
+    let pendingPongSince = 0;
+    let lastHeartbeatTickAt = 0;
+    let reconnectTimer = null;
+    let reconnectStartedAt = 0;
+    let reconnectAttempt = 0;
+    let isReconnecting = false;
+    let screenReconnecting = false;
+    let explicitLeave = false;
+    let hasJoinedSession = false;
+    let targetJoinCode = null;
+    let targetJoinNickname = "";
+    let lastIframeReadyPayload = null;
+    let motionListenersBound = false;
+    let wakeLockSentinel = null;
+    const reconnectingPeers = new Set();
     let reloadFallbackTimer = null;
     let deviceId = null;
     let activeNickname = "";
@@ -3126,8 +3209,10 @@
     let roomCode = null;
     let rawRoomCode = null;
     let currentGame = null;
+    let currentCtrlOrigin = null;
     let currentHash = "";
     let availableGames = [];
+    const CROSS_ORIGIN_SANDBOX = "allow-scripts allow-same-origin allow-pointer-lock allow-forms";
     let devices = [];
     let requestedOrientation = null;
     let orientBannerDismissed = false;
@@ -3182,9 +3267,84 @@
       return arr.map((d) => (d ? normalizeDeviceForFrame(d) : undefined));
     }
 
-    function postToGame(payload) {
+    function isRoomPlayableGame(g) {
+      return Boolean(g && i18n.supportsControllerPlay(g) && g.screenUrl && g.controllerUrl);
+    }
+
+    function filterRoomGames(list) {
+      return Array.isArray(list) ? list.filter(isRoomPlayableGame) : [];
+    }
+
+    function findGameById(id) {
+      if (!id) return null;
+      return availableGames.find((g) => g && g.id === id) || null;
+    }
+
+    function resolveGameFrameUrl(game, role = "controller", hash = "") {
+      const id = typeof game === "string" ? game : (game && game.id ? String(game.id) : "");
+      const fallbackPath = role === "screen"
+        ? `/games/${encodeURIComponent(id)}/screen.html`
+        : `/games/${encodeURIComponent(id)}/controller.html`;
+      const rawUrl = (game && typeof game === "object"
+        ? (role === "screen" ? game.screenUrl : game.controllerUrl)
+        : "") || fallbackPath;
+
+      let parsed;
+      try {
+        parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          parsed = new URL(fallbackPath, window.location.origin);
+        }
+      } catch {
+        parsed = new URL(fallbackPath, window.location.origin);
+      }
+
+      if (parsed.origin !== window.location.origin) {
+        parsed.searchParams.set("hubOrigin", window.location.origin);
+        if (id) parsed.searchParams.set("gameId", id);
+      }
+
+      if (hash) {
+        parsed.hash = hash.startsWith("#") ? hash : `#${hash}`;
+      }
+
+      return parsed.origin === window.location.origin
+        ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+        : parsed.toString();
+    }
+
+    function applyFrameSandbox(frameEl, targetOrigin) {
+      if (!frameEl) return;
+      if (targetOrigin && targetOrigin !== window.location.origin) {
+        frameEl.setAttribute("sandbox", CROSS_ORIGIN_SANDBOX);
+      } else {
+        frameEl.removeAttribute("sandbox");
+      }
+    }
+
+    function setCtrlFrameUrl(resolvedUrl) {
+      if (!resolvedUrl || resolvedUrl === "about:blank") {
+        currentCtrlOrigin = null;
+        applyFrameSandbox(ctrlFrame, null);
+        ctrlFrame.src = "about:blank";
+        return;
+      }
+      let nextOrigin = window.location.origin;
+      try {
+        nextOrigin = new URL(resolvedUrl, window.location.origin).origin;
+      } catch {
+        nextOrigin = window.location.origin;
+      }
+      currentCtrlOrigin = nextOrigin;
+      applyFrameSandbox(ctrlFrame, currentCtrlOrigin);
+      ctrlFrame.src = resolvedUrl;
+    }
+
+    function postToController(payload) {
       if (ctrlFrame && ctrlFrame.contentWindow) {
-        ctrlFrame.contentWindow.postMessage(payload, "*");
+        try {
+          ctrlFrame.contentWindow.postMessage(payload, currentCtrlOrigin || window.location.origin);
+        } catch {}
       }
     }
 
@@ -3355,22 +3515,25 @@
       const ms = Number(intervalMs);
       if (!ms || ms < 10) return;
 
-      window.addEventListener("devicemotion", (e) => {
-        const acc = e.accelerationIncludingGravity || e.acceleration;
-        if (acc) {
-          latestMotion.x = acc.x || 0;
-          latestMotion.y = acc.y || 0;
-          latestMotion.z = acc.z || 0;
-        }
-      });
-      window.addEventListener("deviceorientation", (e) => {
-        latestMotion.alpha = e.alpha || 0;
-        latestMotion.beta = e.beta || 0;
-        latestMotion.gamma = e.gamma || 0;
-      });
+      if (!motionListenersBound) {
+        motionListenersBound = true;
+        window.addEventListener("devicemotion", (e) => {
+          const acc = e.accelerationIncludingGravity || e.acceleration;
+          if (acc) {
+            latestMotion.x = acc.x || 0;
+            latestMotion.y = acc.y || 0;
+            latestMotion.z = acc.z || 0;
+          }
+        });
+        window.addEventListener("deviceorientation", (e) => {
+          latestMotion.alpha = e.alpha || 0;
+          latestMotion.beta = e.beta || 0;
+          latestMotion.gamma = e.gamma || 0;
+        });
+      }
 
       motionTimer = setInterval(() => {
-        postToGame({ action: "device_motion", data: { ...latestMotion } });
+        postToController({ action: "device_motion", data: { ...latestMotion } });
       }, ms);
     }
 
@@ -3503,11 +3666,13 @@
       ctrlPlayersLabel.textContent = i18n.t("ctrl.lobby_players_label", { count });
       ctrlLobbyPlayers.innerHTML = "";
       for (const { id, dev } of connected) {
+        const isPeerReconn = Boolean(reconnectingPeers.has(id) || dev.offlineSince);
         const chip = document.createElement("span");
         chip.className =
           "ctrl-player-chip" +
           (id === masterId ? " master" : "") +
-          (id === deviceId ? " me" : "");
+          (id === deviceId ? " me" : "") +
+          (isPeerReconn ? " reconnecting" : "");
         const nick = dev.nickname || `${i18n.t("common.player")} ${id}`;
 
         const mini = document.createElement("span");
@@ -3529,6 +3694,12 @@
 
         chip.appendChild(mini);
         chip.appendChild(text);
+        if (isPeerReconn) {
+          const rDot = document.createElement("span");
+          rDot.className = "peer-reconn-dot";
+          rDot.title = i18n.getLang() === "vi" ? "Đang kết nối lại…" : "Reconnecting…";
+          chip.appendChild(rDot);
+        }
         ctrlLobbyPlayers.appendChild(chip);
       }
 
@@ -3766,7 +3937,7 @@
         if (!ws || ws.readyState !== WebSocket.OPEN) return;
         ws.send(JSON.stringify({ type: nextVal ? "pause" : "resume" }));
         // Server relays to Screen + other phones (not back to us) -> notify our own game iframe directly
-        postToGame({ action: nextVal ? "pause" : "resume" });
+        postToController({ action: nextVal ? "pause" : "resume" });
         try { if (navigator.vibrate) navigator.vibrate(20); } catch {}
       }
       hostPaused = nextVal;
@@ -3784,6 +3955,7 @@
       document.title = i18n.t("ctrl.page_title");
       renderStatusAndErrors();
       updateOrientationBanner();
+      updateConnBanner();
       renderCtrlLobby();
       syncPauseUI();
       if (qrModal.classList.contains("visible")) renderCtrlQr();
@@ -3803,7 +3975,69 @@
       }
     }
 
+    function updateConnBanner() {
+      if (!connBanner || !connBannerText) return;
+      if (!hasJoinedSession || explicitLeave || (!isReconnecting && !screenReconnecting)) {
+        connBanner.classList.remove("visible");
+        connBannerText.textContent = "";
+        return;
+      }
+      const isVi = i18n.getLang() === "vi";
+      if (isReconnecting) {
+        connBannerText.textContent = isVi ? "Đang kết nối lại…" : "Reconnecting…";
+      } else if (screenReconnecting) {
+        connBannerText.textContent = isVi ? "Màn hình đang kết nối lại…" : "Screen reconnecting…";
+      }
+      connBanner.classList.add("visible");
+    }
+
+    async function requestWakeLock() {
+      if (explicitLeave || (!hasJoinedSession && !targetJoinCode)) return;
+      if (document.visibilityState !== "visible") return;
+      if (!navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return;
+      try {
+        const sentinel = await navigator.wakeLock.request("screen");
+        if (explicitLeave || (!hasJoinedSession && !targetJoinCode)) {
+          try { sentinel.release().catch(() => {}); } catch {}
+          return;
+        }
+        wakeLockSentinel = sentinel;
+        sentinel.addEventListener("release", () => {
+          if (wakeLockSentinel === sentinel) wakeLockSentinel = null;
+        });
+      } catch {
+        // Unsupported or requires user gesture; will retry on next gesture/visibilitychange
+      }
+    }
+
+    function releaseWakeLock() {
+      if (!wakeLockSentinel) return;
+      const sentinel = wakeLockSentinel;
+      wakeLockSentinel = null;
+      try { sentinel.release().catch(() => {}); } catch {}
+    }
+
+    function onUserGestureForWakeLock() {
+      if (hasJoinedSession && !explicitLeave && document.visibilityState === "visible") {
+        if (!wakeLockSentinel || wakeLockSentinel.released) {
+          requestWakeLock();
+        }
+      }
+    }
+    window.addEventListener("pointerdown", onUserGestureForWakeLock, { passive: true });
+    window.addEventListener("keydown", onUserGestureForWakeLock, { passive: true });
+
+    function clearReconnectTimer() {
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+    }
+
     function mountGame(gameId, hash = "") {
+      clearTimeout(reloadFallbackTimer);
+      lastIframeReadyPayload = null;
       currentGame = gameId || null;
       currentHash = hash || "";
       lobbyErrorState = null;
@@ -3820,17 +4054,34 @@
       syncPauseUI();
       if (!currentGame) {
         lobbyOverlay.classList.add("visible");
-        ctrlFrame.src = "about:blank";
+        setCtrlFrameUrl("about:blank");
         renderCtrlLobby();
       } else {
         lobbyOverlay.classList.remove("visible");
         if (searchModal) searchModal.classList.remove("visible");
-        ctrlFrame.src = `/games/${encodeURIComponent(currentGame)}/controller.html${currentHash}`;
+        const activeGame = findGameById(currentGame) || { id: currentGame };
+        setCtrlFrameUrl(resolveGameFrameUrl(activeGame, "controller", currentHash));
       }
       syncNativeChaosButton();
     }
 
-    function disconnectRoom(reasonKey = "ctrl.disconnected") {
+    function disconnectRoom(reasonKey = "ctrl.disconnected", options = {}) {
+      explicitLeave = true;
+      hasJoinedSession = false;
+      isReconnecting = false;
+      screenReconnecting = false;
+      targetJoinCode = null;
+      targetJoinNickname = "";
+      clearReconnectTimer();
+      reconnectStartedAt = 0;
+      reconnectAttempt = 0;
+      pendingPongSince = 0;
+      lastHeartbeatTickAt = 0;
+      lastIframeReadyPayload = null;
+      reconnectingPeers.clear();
+      updateConnBanner();
+      releaseWakeLock();
+      clearTimeout(reloadFallbackTimer);
       if (motionTimer) {
         clearInterval(motionTimer);
         motionTimer = null;
@@ -3840,13 +4091,18 @@
         heartbeatTimer = null;
       }
       if (ws) {
-        try { ws.close(1000, "Client left"); } catch {}
+        const closingWs = ws;
         ws = null;
+        if (options && options.sendLeave && closingWs.readyState === WebSocket.OPEN) {
+          try { closingWs.send(JSON.stringify({ type: "leave_room" })); } catch {}
+        }
+        try { closingWs.close(1000, "Client left"); } catch {}
       }
       deviceId = null;
       roomCode = null;
       rawRoomCode = null;
       currentGame = null;
+      currentHash = "";
       devices = [];
       lobbyState = null;
       remoteFavActive = false;
@@ -3876,36 +4132,82 @@
       if (searchModal) searchModal.classList.remove("visible");
       lobbyOverlay.classList.remove("visible");
       joinOverlay.classList.add("visible");
-      ctrlFrame.src = "about:blank";
+      setCtrlFrameUrl("about:blank");
       renderStatusAndErrors();
       notifyParent("controller_disconnected", { reason: i18n.t(reasonKey) });
     }
 
-    // Browser Back/forward, tab close, and navigation do not click the Leave button.
-    // Explicitly close the room socket so the Worker receives the controller departure.
-    let pageExitHandled = false;
-    function closeRoomOnPageExit() {
-      if (pageExitHandled) return;
-      pageExitHandled = true;
-      if (heartbeatTimer) {
-        clearInterval(heartbeatTimer);
-        heartbeatTimer = null;
+    function scheduleReconnect(immediate = false) {
+      if (explicitLeave || !hasJoinedSession || !rawRoomCode) return;
+      isReconnecting = true;
+      wsDot.className = "dot warn";
+      updateConnBanner();
+      const now = Date.now();
+      if (!reconnectStartedAt) reconnectStartedAt = now;
+      if (now - reconnectStartedAt >= RECONNECT_WINDOW_MS) {
+        errorState = { key: "ctrl.disconnected" };
+        disconnectRoom("ctrl.disconnected");
+        return;
       }
-      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
-        try { ws.close(1000, "Page left"); } catch {}
+      clearReconnectTimer();
+      let delay = 50;
+      if (!immediate) {
+        const exp = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * Math.pow(1.6, reconnectAttempt));
+        const jittered = Math.round(exp * (0.8 + Math.random() * 0.4));
+        delay = Math.max(RECONNECT_BASE_MS, Math.min(RECONNECT_MAX_MS, jittered));
+      }
+      reconnectAttempt += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (explicitLeave || !hasJoinedSession || !rawRoomCode) return;
+        openControllerSocket(
+          rawRoomCode,
+          activeNickname || targetJoinNickname || i18n.t("common.player"),
+          true
+        );
+      }, delay);
+    }
+
+    function probeOrReconnectNow() {
+      if (explicitLeave || !hasJoinedSession || !rawRoomCode) return;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        const now = Date.now();
+        pendingPongSince = now;
+        lastHeartbeatTickAt = now;
+        try { ws.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+        return;
+      }
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        reconnectAttempt = 0;
+        scheduleReconnect(true);
       }
     }
-    window.addEventListener("pagehide", closeRoomOnPageExit, { capture: true });
-    window.addEventListener("beforeunload", closeRoomOnPageExit, { capture: true });
-    window.addEventListener("pageshow", (event) => {
-      if (event.persisted && roomCode && (!ws || ws.readyState !== WebSocket.OPEN)) {
-        pageExitHandled = false;
-        disconnectRoom("ctrl.disconnected");
+
+    // Mobile/desktop lifecycle recovery: never tear down on pagehide/beforeunload;
+    // instead probe or reconnect immediately when returning visible or back online.
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        if (hasJoinedSession && !explicitLeave) {
+          requestWakeLock();
+          probeOrReconnectNow();
+        }
+      } else {
+        pendingPongSince = 0;
+      }
+    });
+    window.addEventListener("pageshow", () => {
+      if (hasJoinedSession && !explicitLeave) {
+        requestWakeLock();
+        probeOrReconnectNow();
+      }
+    });
+    window.addEventListener("online", () => {
+      if (hasJoinedSession && !explicitLeave) {
+        probeOrReconnectNow();
       }
     });
 
     function connectToRoom(code, nickname) {
-      pageExitHandled = false;
       errorState = null;
       const rawCode = String(code || "").replace(/\D+/g, "");
       if (!/^\d{6}$/.test(rawCode)) {
@@ -3914,43 +4216,111 @@
         return;
       }
 
+      explicitLeave = false;
+      hasJoinedSession = false;
+      isReconnecting = false;
+      screenReconnecting = false;
+      clearReconnectTimer();
+      reconnectStartedAt = 0;
+      reconnectAttempt = 0;
+      pendingPongSince = 0;
+      lastHeartbeatTickAt = 0;
+      lastIframeReadyPayload = null;
+      reconnectingPeers.clear();
+      deviceId = null;
+      roomCode = null;
+      rawRoomCode = null;
+      currentGame = null;
+      currentHash = "";
+      targetJoinCode = rawCode;
+      targetJoinNickname = nickname || i18n.t("common.player");
+      updateConnBanner();
+      requestWakeLock();
+
+      openControllerSocket(rawCode, targetJoinNickname, false);
+    }
+
+    function openControllerSocket(rawCode, nickname, isReconnectAttempt = false) {
+      if (heartbeatTimer) {
+        clearInterval(heartbeatTimer);
+        heartbeatTimer = null;
+      }
       if (ws) {
-        try { ws.close(); } catch {}
+        const prevWs = ws;
+        ws = null;
+        try { prevWs.close(); } catch {}
       }
 
       const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-      ws = new WebSocket(`${proto}//${window.location.host}/ws?room=${encodeURIComponent(rawCode)}&role=controller`);
+      const sock = new WebSocket(`${proto}//${window.location.host}/ws?room=${encodeURIComponent(rawCode)}&role=controller`);
+      ws = sock;
       wsDot.className = "dot warn";
-      statusKey = "ctrl.connecting";
-      renderStatusAndErrors();
+      if (!isReconnectAttempt) {
+        statusKey = "ctrl.connecting";
+        renderStatusAndErrors();
+      } else {
+        updateConnBanner();
+      }
 
-      ws.addEventListener("open", () => {
-        lastPongAt = Date.now();
-        ws.send(JSON.stringify({ type: "ping_sync", t0: Date.now() }));
-        ws.send(JSON.stringify({
+      sock.addEventListener("open", () => {
+        if (sock !== ws) return;
+        const now = Date.now();
+        lastPongAt = now;
+        pendingPongSince = 0;
+        lastHeartbeatTickAt = now;
+        sock.send(JSON.stringify({ type: "ping_sync", t0: now }));
+        const joinPayload = {
           type: "join_room",
           code: rawCode,
-          nickname: nickname || i18n.t("common.player"),
+          nickname: nickname || activeNickname || i18n.t("common.player"),
           avatar: activeAvatar || null,
           uid: getOrCreateUid(),
           language: i18n.getLang(),
-        }));
+        };
+        if (deviceId !== null && deviceId !== undefined) {
+          joinPayload.preferredDeviceId = deviceId;
+        }
+        sock.send(JSON.stringify(joinPayload));
 
         if (heartbeatTimer) clearInterval(heartbeatTimer);
         heartbeatTimer = setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            if (Date.now() - lastPongAt > 5000) {
-              try { ws.close(4000, "Heartbeat timeout"); } catch {}
-              return;
-            }
-            ws.send(JSON.stringify({ type: "heartbeat" }));
+          if (sock !== ws) {
+            clearInterval(heartbeatTimer);
+            heartbeatTimer = null;
+            return;
           }
-        }, 1000);
+          if (sock.readyState !== WebSocket.OPEN) return;
+          const tickNow = Date.now();
+          const tickGap = lastHeartbeatTickAt ? (tickNow - lastHeartbeatTickAt) : 0;
+          lastHeartbeatTickAt = tickNow;
+
+          // Never self-close while hidden/backgrounded!
+          if (document.visibilityState !== "visible") {
+            pendingPongSince = 0;
+            try { sock.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+            return;
+          }
+          // If JS timers were suspended/frozen (>20s between 12s ticks), probe fresh first.
+          if (tickGap > 20000) {
+            pendingPongSince = tickNow;
+            try { sock.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+            return;
+          }
+          if (pendingPongSince > 0 && (tickNow - pendingPongSince) > HEARTBEAT_TIMEOUT_MS) {
+            try { sock.close(4000, "Heartbeat timeout"); } catch {}
+            return;
+          }
+          if (!pendingPongSince) pendingPongSince = tickNow;
+          try { sock.send(JSON.stringify({ type: "heartbeat" })); } catch {}
+        }, HEARTBEAT_INTERVAL_MS);
       });
 
-      ws.addEventListener("message", (evt) => {
+      sock.addEventListener("message", (evt) => {
+        if (sock !== ws) return;
+        lastPongAt = Date.now();
+        pendingPongSince = 0;
+
         if (evt.data === "pong") {
-          lastPongAt = Date.now();
           return;
         }
         let msg;
@@ -3981,11 +4351,41 @@
           } else {
             errObj = msg.message ? { raw: msg.message } : { key: "ctrl.err_join_failed" };
           }
+          if (msg.code === "ROOM_NOT_FOUND") {
+            errorState = errObj;
+            if (hasJoinedSession || deviceId !== null) {
+              disconnectRoom("ctrl.disconnected");
+            } else {
+              targetJoinCode = null;
+              releaseWakeLock();
+              wsDot.className = "dot err";
+              statusKey = "ctrl.error";
+              renderStatusAndErrors();
+              ws = null;
+              if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+              try { sock.close(); } catch {}
+            }
+            return;
+          }
+          if (msg.code === "ROOM_FULL" && !hasJoinedSession) {
+            errorState = errObj;
+            targetJoinCode = null;
+            releaseWakeLock();
+            wsDot.className = "dot err";
+            statusKey = "ctrl.error";
+            renderStatusAndErrors();
+            ws = null;
+            if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+            try { sock.close(); } catch {}
+            return;
+          }
           if (deviceId !== null) {
             lobbyErrorState = errObj;
             renderCtrlLobby();
           } else {
             errorState = errObj;
+            targetJoinCode = null;
+            releaseWakeLock();
             wsDot.className = "dot err";
             statusKey = "ctrl.error";
             renderStatusAndErrors();
@@ -3994,12 +4394,41 @@
         }
 
         if (msg.type === "room_joined") {
+          const prevGame = currentGame;
+          const prevHash = currentHash;
+          const nextGame = msg.gameId || null;
+          const nextHash = msg.hash || "";
+          const keepMounted = Boolean(
+            msg.resumed &&
+            prevGame &&
+            nextGame === prevGame &&
+            nextHash === prevHash &&
+            ctrlFrame &&
+            ctrlFrame.src &&
+            ctrlFrame.src !== "about:blank"
+          );
+
+          hasJoinedSession = true;
+          isReconnecting = false;
+          reconnectStartedAt = 0;
+          reconnectAttempt = 0;
+          clearReconnectTimer();
+          if (typeof msg.screenReconnecting === "boolean") {
+            screenReconnecting = msg.screenReconnecting;
+          } else {
+            screenReconnecting = false;
+          }
+
           deviceId = msg.device_id;
           roomCode = msg.code;
           rawRoomCode = msg.rawCode || String(msg.code || "").replace(/\D+/g, "");
-          availableGames = msg.games || [];
+          availableGames = filterRoomGames(msg.games);
           devices = Array.isArray(msg.devices) ? msg.devices : [];
-          wsDot.className = "dot live";
+          reconnectingPeers.clear();
+          for (let i = 1; i < devices.length; i++) {
+            if (devices[i] && devices[i].offlineSince) reconnectingPeers.add(i);
+          }
+          wsDot.className = screenReconnecting ? "dot warn" : "dot live";
           const me = devices[deviceId];
           activeNickname = (me && me.nickname) || nickname || i18n.t("common.player");
           if (me && me.avatar !== undefined) activeAvatar = me.avatar || null;
@@ -4016,13 +4445,33 @@
           }
           joinOverlay.classList.remove("visible");
           renderStatusAndErrors();
-          mountGame(msg.gameId, msg.hash);
+          updateConnBanner();
+          requestWakeLock();
+
+          if (keepMounted) {
+            lobbyOverlay.classList.remove("visible");
+            document.body.classList.add("in-game");
+            if (btnCtrlFs) btnCtrlFs.style.display = !isEmbed ? "" : "none";
+            if (typeof msg.paused === "boolean") hostPaused = msg.paused;
+            syncPauseUI();
+            syncNativeChaosButton();
+            if (lastIframeReadyPayload && sock === ws && sock.readyState === WebSocket.OPEN) {
+              try { sock.send(JSON.stringify(lastIframeReadyPayload)); } catch {}
+            }
+          } else {
+            mountGame(msg.gameId, msg.hash);
+            if (typeof msg.paused === "boolean" && currentGame) {
+              setHostPaused(msg.paused, false);
+            }
+          }
+
           if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
           notifyParent("controller_joined", { deviceId, code: roomCode, nickname: activeNickname });
           return;
         }
 
         if (msg.type === "peer_joined") {
+          reconnectingPeers.delete(Number(msg.device_id));
           devices[msg.device_id] = msg.device_data;
           if (!currentGame) renderCtrlLobby();
           if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
@@ -4031,6 +4480,7 @@
         }
 
         if (msg.type === "peer_left") {
+          reconnectingPeers.delete(Number(msg.device_id));
           devices[msg.device_id] = null;
           if (!currentGame) renderCtrlLobby();
           if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
@@ -4038,19 +4488,51 @@
           return;
         }
 
+        if (msg.type === "peer_reconnecting") {
+          const pid = msg.deviceId !== undefined ? msg.deviceId : msg.device_id;
+          if (pid !== undefined && pid !== null) {
+            reconnectingPeers.add(Number(pid));
+            if (devices[pid]) devices[pid] = { ...devices[pid], offlineSince: Date.now() };
+            if (!currentGame) renderCtrlLobby();
+          }
+          return;
+        }
+
+        if (msg.type === "peer_reconnected") {
+          const pid = msg.deviceId !== undefined ? msg.deviceId : msg.device_id;
+          if (pid !== undefined && pid !== null) {
+            reconnectingPeers.delete(Number(pid));
+            const devData = msg.device || msg.device_data;
+            if (devData) {
+              devices[pid] = { ...devData, offlineSince: null };
+            } else if (devices[pid]) {
+              delete devices[pid].offlineSince;
+            }
+            if (!currentGame) renderCtrlLobby();
+            if (typeof syncPhoneGauntletUI === "function") syncPhoneGauntletUI();
+            syncPauseUI();
+          }
+          return;
+        }
+
         if (msg.type === "language_changed") {
           if (currentGame) {
             clearTimeout(reloadFallbackTimer);
-            postToGame({
+            postToController({
               action: "update_translations",
               language: msg.language,
               translations: msg.translations || {},
             });
-            reloadFallbackTimer = setTimeout(() => {
-              if (currentGame) {
-                ctrlFrame.src = `/games/${encodeURIComponent(currentGame)}/controller.html${currentHash}`;
-              }
-            }, 150);
+            const activeGame = findGameById(currentGame);
+            const isExternalNoI18n = Boolean(activeGame && activeGame.source === "external" && !activeGame.hasTranslation);
+            if (!isExternalNoI18n) {
+              reloadFallbackTimer = setTimeout(() => {
+                if (currentGame) {
+                  const g = findGameById(currentGame) || { id: currentGame };
+                  setCtrlFrameUrl(resolveGameFrameUrl(g, "controller", currentHash));
+                }
+              }, 150);
+            }
           }
           return;
         }
@@ -4078,20 +4560,20 @@
         if (msg.type === "party_state") {
           hostPartyState = { ...hostPartyState, ...msg };
           syncNativeChaosButton();
-          postToGame({ hostPartyEvent: "party_state", ...hostPartyState });
+          postToController({ hostPartyEvent: "party_state", ...hostPartyState });
           if (nativeSpectatorInst) nativeSpectatorInst.update({ chaosEnabled: hostPartyState.chaosEnabled });
           return;
         }
 
         if (msg.type === "party_energy") {
-          postToGame({ hostPartyEvent: "party_energy", energy: msg.energy, cheering: msg.cheering });
+          postToController({ hostPartyEvent: "party_energy", energy: msg.energy, cheering: msg.cheering });
           if (nativeSpectatorInst) nativeSpectatorInst.update({ energy: msg.energy });
           return;
         }
 
         if (msg.type === "party_notice") {
           const text = formatPartyNotice(msg);
-          postToGame({ hostPartyEvent: "party_notice", code: msg.code, text });
+          postToController({ hostPartyEvent: "party_notice", code: msg.code, text });
           if (nativeSpectatorInst) nativeSpectatorInst.update({ notice: text });
           return;
         }
@@ -4101,10 +4583,10 @@
             showVictimFxBanner(msg.cardId, msg.fromName, msg.durationMs);
           }
           if (msg.from === deviceId && typeof msg.senderEnergy === "number") {
-            postToGame({ hostPartyEvent: "party_energy", energy: msg.senderEnergy });
+            postToController({ hostPartyEvent: "party_energy", energy: msg.senderEnergy });
             if (nativeSpectatorInst) nativeSpectatorInst.update({ energy: msg.senderEnergy });
           }
-          postToGame({ hostPartyEvent: "party_sabotage_applied", ...msg });
+          postToController({ hostPartyEvent: "party_sabotage_applied", ...msg });
           return;
         }
 
@@ -4122,6 +4604,22 @@
           return;
         }
 
+        if (msg.type === "screen_reconnecting") {
+          screenReconnecting = true;
+          wsDot.className = "dot warn";
+          updateConnBanner();
+          return;
+        }
+
+        if (msg.type === "screen_reconnected") {
+          screenReconnecting = false;
+          if (!isReconnecting && ws && ws.readyState === WebSocket.OPEN) {
+            wsDot.className = "dot live";
+          }
+          updateConnBanner();
+          return;
+        }
+
         if (msg.type === "screen_disconnected") {
           errorState = { key: "ctrl.err_screen_closed" };
           disconnectRoom("ctrl.screen_closed");
@@ -4130,7 +4628,7 @@
 
         if (msg.type === "game_ready_ack") {
           if (Array.isArray(msg.devices)) devices = msg.devices;
-          postToGame({
+          postToController({
             action: "ready",
             device_id: msg.device_id,
             code: msg.code,
@@ -4145,6 +4643,9 @@
 
         if (msg.type === "game_update") {
           devices[msg.device_id] = msg.device_data || null;
+          if (!msg.device_data || !msg.device_data.offlineSince) {
+            reconnectingPeers.delete(Number(msg.device_id));
+          }
           if (msg.device_id === deviceId && msg.device_data && msg.device_data.avatar !== undefined) {
             activeAvatar = msg.device_data.avatar || null;
           }
@@ -4166,7 +4667,7 @@
             nativeSpectatorInst.update({ targets });
           }
           const normalized = msg.device_data ? normalizeDeviceForFrame(msg.device_data) : undefined;
-          postToGame({
+          postToController({
             action: "update",
             device_id: msg.device_id,
             device_data: normalized,
@@ -4175,12 +4676,12 @@
         }
 
         if (msg.type === "connection_lost") {
-          postToGame({ action: "connection_lost", ...msg });
+          postToController({ action: "connection_lost", ...msg });
           return;
         }
 
         if (msg.type === "game_message") {
-          postToGame({
+          postToController({
             action: "message",
             from: msg.from,
             to: msg.to,
@@ -4190,7 +4691,7 @@
         }
 
         if (msg.type === "game_restart") {
-          postToGame({ action: "restart", from: msg.from });
+          postToController({ action: "restart", from: msg.from });
           return;
         }
 
@@ -4216,17 +4717,52 @@
             renderStatusAndErrors();
             if (!currentGame) renderCtrlLobby();
           }
-          postToGame(msg.payload);
+          postToController(msg.payload);
         }
       });
 
-      ws.addEventListener("close", () => {
+      sock.addEventListener("error", () => {
+        if (sock !== ws) return;
+        if (!hasJoinedSession && !explicitLeave && !errorState) {
+          wsDot.className = "dot err";
+          statusKey = "ctrl.disconnected";
+          errorState = { key: "ctrl.err_join_failed" };
+          renderStatusAndErrors();
+        } else if (hasJoinedSession && !explicitLeave && sock.readyState === WebSocket.CLOSED) {
+          ws = null;
+          scheduleReconnect(false);
+        }
+      });
+
+      sock.addEventListener("close", (evt) => {
+        if (sock !== ws) return;
         if (heartbeatTimer) {
           clearInterval(heartbeatTimer);
           heartbeatTimer = null;
         }
-        if (deviceId !== null) {
+        pendingPongSince = 0;
+        ws = null;
+        if (explicitLeave) return;
+        if (evt && evt.code === 4001) {
+          errorState = {
+            raw: i18n.getLang() === "vi"
+              ? "Phiên tay cầm đã được mở ở tab khác."
+              : "Controller session opened in another tab.",
+          };
           disconnectRoom("ctrl.disconnected");
+          return;
+        }
+        if (hasJoinedSession && rawRoomCode) {
+          scheduleReconnect(false);
+          return;
+        }
+        targetJoinCode = null;
+        releaseWakeLock();
+        if (!errorState) {
+          wsDot.className = "dot err";
+          statusKey = "ctrl.disconnected";
+          errorState = { key: "ctrl.err_join_failed" };
+          renderStatusAndErrors();
         }
       });
     }
@@ -4238,7 +4774,7 @@
 
       if (event.source === window.parent && data.hostCmd) {
         if (data.hostCmd === "disconnect") {
-          disconnectRoom("ctrl.disconnected");
+          disconnectRoom("ctrl.disconnected", { sendLeave: true });
         } else if (data.hostCmd === "reconnect" && data.code) {
           inputCode.value = formatDisplayCode(data.code);
           connectToRoom(data.code, inputNickname.value.trim() || paramName || i18n.t("common.player"));
@@ -4249,6 +4785,7 @@
       }
 
       if (event.source !== ctrlFrame.contentWindow) return;
+      if (currentCtrlOrigin && event.origin !== currentCtrlOrigin) return;
 
       // Game controller iframes may request host-level Pause / Resume / Room Lobby (Master only)
       if (data.hostCtrl) {
@@ -4281,11 +4818,10 @@
         return;
       }
 
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-
+      // Buffer iframe ready handshake even if WS is currently reconnecting; replay on room_joined.
       if (data.action === "ready") {
         if (data.device_motion) setupDeviceMotion(data.device_motion);
-        ws.send(JSON.stringify({
+        lastIframeReadyPayload = {
           type: "game_ready",
           version: data.version,
           device_motion: data.device_motion,
@@ -4294,16 +4830,14 @@
           supportsNativeGameSizing: data.supportsNativeGameSizing,
           location: data.location,
           translation: data.translation,
-        }));
-      } else if (data.action === "message") {
-        ws.send(JSON.stringify({
-          type: "game_message",
-          to: data.to,
-          data: data.data,
-        }));
-      } else if (data.action === "restart") {
-        ws.send(JSON.stringify({ type: "game_restart" }));
-      } else if (data.action === "set") {
+        };
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(lastIframeReadyPayload));
+        }
+        return;
+      }
+
+      if (data.action === "set") {
         if (data.key === "vibrate") {
           triggerVibrate(data.value);
           return;
@@ -4322,11 +4856,25 @@
         if (data.key === "ga" || data.key === "download_progress" || data.key === "load_stats") {
           return;
         }
+        if (!ws || ws.readyState !== WebSocket.OPEN) return;
         ws.send(JSON.stringify({
           type: "game_set",
           key: data.key,
           value: data.value,
         }));
+        return;
+      }
+
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+      if (data.action === "message") {
+        ws.send(JSON.stringify({
+          type: "game_message",
+          to: data.to,
+          data: data.data,
+        }));
+      } else if (data.action === "restart") {
+        ws.send(JSON.stringify({ type: "game_restart" }));
       } else if (data.action === "event") {
         ws.send(JSON.stringify({
           type: "game_event",
@@ -4693,7 +5241,7 @@
       setTimeout(() => { btnCopyCtrlQr.textContent = i18n.t("ctrl.qr_copy_link"); }, 1200);
     });
 
-    btnLeave.addEventListener("click", () => disconnectRoom("ctrl.left_room"));
+    btnLeave.addEventListener("click", () => disconnectRoom("ctrl.left_room", { sendLeave: true }));
     btnEditName.addEventListener("click", openProfileModal);
     if (btnLobbyEditName) btnLobbyEditName.addEventListener("click", openProfileModal);
     if (btnLobbyEditAvatar) btnLobbyEditAvatar.addEventListener("click", openProfileModal);

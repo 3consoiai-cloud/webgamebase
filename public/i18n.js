@@ -67,6 +67,41 @@
       "launcher.games_hint_mid": "and run",
       "launcher.no_games": "No games found in public/games/.",
       "launcher.game_room_badge": "Select inside room to play",
+      "launcher.device_mobile": "Mobile Mode • Direct Play Ready",
+      "launcher.device_desktop": "PC / TV Mode • Screen Host Ready",
+      "launcher.catalog_mode_note": "Direct Play runs on mobile without a room · Controller Play uses PC/TV as screen + phones as controllers",
+      "launcher.direct_section_title": "Direct Play",
+      "launcher.direct_section_sub_mobile": "Play right in your phone browser — no room required.",
+      "launcher.direct_section_sub_desktop": "Mobile-only — open on a smartphone to play directly without a room.",
+      "launcher.direct_empty": "No Direct Play games match your current filter.",
+      "launcher.direct_badge": "Direct Play",
+      "launcher.direct_no_room_badge": "Play directly · No room",
+      "launcher.direct_play_btn": "Play Now",
+      "launcher.direct_open_tab_btn": "Open Tab ↗",
+      "launcher.direct_mobile_only_badge": "Mobile only",
+      "launcher.direct_mobile_only_btn": "Open on Phone",
+      "launcher.controller_section_title": "Controller Play",
+      "launcher.controller_section_sub_desktop": "Open a room on this PC/TV screen, then pair phones as controllers.",
+      "launcher.controller_section_sub_mobile": "Displayed on PC/TV — join a room on this phone to play as a controller.",
+      "launcher.controller_empty": "No Controller Play games match your current filter.",
+      "launcher.controller_badge": "Controller Play",
+      "launcher.controller_screen_badge": "PC / TV Screen Room",
+      "launcher.controller_open_screen_btn": "Create Room",
+      "launcher.controller_join_badge": "Join room as controller",
+      "launcher.controller_join_btn": "Join Room",
+      "launcher.mobile_only_title": "Mobile-Only Direct Play",
+      "launcher.mobile_only_desc": "\"{name}\" in Direct Play mode can only be played when opened on a smartphone. Scan the QR code or copy the link on your phone.",
+      "launcher.mobile_only_scan_hint": "Scan with your phone camera to launch directly",
+      "launcher.mobile_only_switch_ctrl": "Play on PC/TV via Controller Room",
+      "launcher.close": "Close",
+      "launcher.ctrl_modal_title": "Join a Room as Controller",
+      "launcher.ctrl_modal_desc": "\"{name}\" uses Controller Play mode: PC/TV hosts the game screen, and your phone joins the room to act as a controller.",
+      "launcher.ctrl_modal_active_room": "Active room detected on your network: {code}",
+      "launcher.ctrl_modal_join_active_btn": "Join Room {code} as Controller",
+      "launcher.ctrl_modal_join_btn": "Go to Join Room (Controller)",
+      "launcher.direct_overlay_back": "Back",
+      "launcher.direct_overlay_fullscreen": "Fullscreen",
+      "launcher.direct_overlay_new_tab": "Open Tab ↗",
 
       // Screen Host (host-screen.html)
       "screen.page_title": "GameHub Screen Host — Cloudflare Edge",
@@ -122,6 +157,7 @@
       "screen.btn_vote": "🗳️ Vote",
       "screen.btn_wheel": "🎡 Wheel",
       "screen.btn_end_round": "🏁 End Round",
+      "screen.preselected_game": "Selected game: {name}",
 
       // Controller Host (host-controller.html)
       "ctrl.page_title": "GameHub Controller — Cloudflare Edge",
@@ -260,6 +296,41 @@
       "launcher.games_hint_mid": "và chạy",
       "launcher.no_games": "Chưa tìm thấy trò chơi nào trong public/games/.",
       "launcher.game_room_badge": "Vào phòng để chọn và chơi",
+      "launcher.device_mobile": "Chế độ Điện thoại • Sẵn sàng chơi trực tiếp",
+      "launcher.device_desktop": "Chế độ PC / TV • Màn hình tạo phòng",
+      "launcher.catalog_mode_note": "Chơi trực tiếp chạy ngay trên điện thoại không cần phòng · Chơi tay cầm dùng PC/TV làm màn hình + điện thoại làm tay cầm",
+      "launcher.direct_section_title": "Chơi trực tiếp",
+      "launcher.direct_section_sub_mobile": "Chơi luôn trên trình duyệt điện thoại — không cần tạo hay vào phòng.",
+      "launcher.direct_section_sub_desktop": "Chỉ hỗ trợ trên điện thoại — hãy mở bằng điện thoại để chơi luôn không cần vào phòng.",
+      "launcher.direct_empty": "Không có trò chơi Chơi trực tiếp nào phù hợp với bộ lọc.",
+      "launcher.direct_badge": "Chơi trực tiếp",
+      "launcher.direct_no_room_badge": "Chơi luôn · Không cần phòng",
+      "launcher.direct_play_btn": "Chơi ngay",
+      "launcher.direct_open_tab_btn": "Mở tab mới ↗",
+      "launcher.direct_mobile_only_badge": "Chỉ trên điện thoại",
+      "launcher.direct_mobile_only_btn": "Mở trên điện thoại",
+      "launcher.controller_section_title": "Chơi tay cầm",
+      "launcher.controller_section_sub_desktop": "Tạo phòng hiển thị trên màn hình PC/TV này, sau đó ghép điện thoại làm tay cầm.",
+      "launcher.controller_section_sub_mobile": "Hiển thị trên màn hình PC/TV — điện thoại cần vào phòng để làm tay cầm điều khiển.",
+      "launcher.controller_empty": "Không có trò chơi Chơi tay cầm nào phù hợp với bộ lọc.",
+      "launcher.controller_badge": "Chơi tay cầm",
+      "launcher.controller_screen_badge": "Mở phòng trên PC / TV",
+      "launcher.controller_open_screen_btn": "Tạo phòng",
+      "launcher.controller_join_badge": "Vào phòng làm tay cầm",
+      "launcher.controller_join_btn": "Vào phòng",
+      "launcher.mobile_only_title": "Chơi trực tiếp chỉ hỗ trợ trên điện thoại",
+      "launcher.mobile_only_desc": "\"{name}\" ở chế độ Chơi trực tiếp chỉ chơi được khi truy cập bằng điện thoại. Hãy quét mã QR hoặc sao chép liên kết để mở trên điện thoại của bạn.",
+      "launcher.mobile_only_scan_hint": "Quét bằng camera điện thoại để chơi trực tiếp ngay",
+      "launcher.mobile_only_switch_ctrl": "Chơi trên PC/TV bằng Tay cầm (Tạo phòng)",
+      "launcher.close": "Đóng",
+      "launcher.ctrl_modal_title": "Cần vào phòng để làm Tay cầm",
+      "launcher.ctrl_modal_desc": "\"{name}\" thuộc chế độ Chơi tay cầm: màn hình PC/TV sẽ hiển thị trò chơi, còn điện thoại phải vào phòng để trở thành tay cầm điều khiển.",
+      "launcher.ctrl_modal_active_room": "Phát hiện phòng đang mở trên mạng của bạn: {code}",
+      "launcher.ctrl_modal_join_active_btn": "Vào phòng {code} làm tay cầm",
+      "launcher.ctrl_modal_join_btn": "Đi tới trang Vào phòng (Tay cầm)",
+      "launcher.direct_overlay_back": "Quay lại",
+      "launcher.direct_overlay_fullscreen": "Toàn màn hình",
+      "launcher.direct_overlay_new_tab": "Mở tab ↗",
 
       // Screen Host (host-screen.html)
       "screen.page_title": "Màn hình GameHub — Cloudflare Edge",
@@ -315,6 +386,7 @@
       "screen.btn_vote": "🗳️ Bầu Chọn",
       "screen.btn_wheel": "🎡 Vòng Quay",
       "screen.btn_end_round": "🏁 Chốt Vòng",
+      "screen.preselected_game": "Game đã chọn: {name}",
 
       // Controller Host (host-controller.html)
       "ctrl.page_title": "Tay cầm GameHub — Cloudflare Edge",
@@ -528,6 +600,42 @@
     { id: "casual", key: "cat.casual" },
   ];
 
+  function resolvePlayCapabilities(game) {
+    if (!game || typeof game !== "object") {
+      return { allowDirectPlay: false, allowControllerPlay: false };
+    }
+    const hasExplicitDirect = typeof game.allowDirectPlay === "boolean";
+    const hasExplicitController = typeof game.allowControllerPlay === "boolean";
+    if (hasExplicitDirect || hasExplicitController) {
+      const allowDirectPlay = hasExplicitDirect ? game.allowDirectPlay : false;
+      const allowControllerPlay = hasExplicitController ? game.allowControllerPlay : false;
+      if (allowDirectPlay || allowControllerPlay) {
+        return { allowDirectPlay, allowControllerPlay };
+      }
+    }
+    const hasRoomPair = Boolean(game.screenUrl && game.controllerUrl);
+    const isSoloOnly = game.mode === "solo_link" || (Boolean(game.playerUrl) && !hasRoomPair);
+    if (isSoloOnly) {
+      return { allowDirectPlay: true, allowControllerPlay: false };
+    }
+    if (hasRoomPair) {
+      return { allowDirectPlay: Boolean(game.playerUrl), allowControllerPlay: true };
+    }
+    return { allowDirectPlay: true, allowControllerPlay: false };
+  }
+
+  function supportsDirectPlay(game) {
+    if (!game || typeof game !== "object") return false;
+    const caps = resolvePlayCapabilities(game);
+    return Boolean(caps.allowDirectPlay && (game.playerUrl || game.screenUrl));
+  }
+
+  function supportsControllerPlay(game) {
+    if (!game || typeof game !== "object") return false;
+    const caps = resolvePlayCapabilities(game);
+    return Boolean(caps.allowControllerPlay && game.screenUrl && game.controllerUrl);
+  }
+
   function hasSplitBrain(game) {
     if (!game) return false;
     return game.splitBrain === true || Boolean(game.splitBrain && game.splitBrain.enabled);
@@ -647,6 +755,9 @@
     mountToggle,
     onChange,
     CATEGORIES,
+    resolvePlayCapabilities,
+    supportsDirectPlay,
+    supportsControllerPlay,
     hasSplitBrain,
     hasSensors,
     matchesCategory,
